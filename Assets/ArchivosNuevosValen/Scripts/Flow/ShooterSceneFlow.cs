@@ -644,7 +644,7 @@ namespace Shooter.Flow
             {
                 RoundManager rounds = RoundManager.Active;
 
-                if (rounds == null || !rounds.HasState || !HasAck(PhotonNetwork.LocalPlayer, MapReadyKey, state.MatchIndex) || !RoundManager.IsReady(PhotonNetwork.LocalPlayer) || (rounds.Phase == RoundPhase.Waiting))
+                if (rounds == null || !rounds.HasState || !HasAck(PhotonNetwork.LocalPlayer, MapReadyKey, state.MatchIndex) || !RoundManager.IsReady(PhotonNetwork.LocalPlayer) || (rounds.RoundNumber == 0 && rounds.Phase == RoundPhase.Waiting))
                 {
                     loadingOverlay.SetVisible(true);
 

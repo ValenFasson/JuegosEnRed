@@ -109,9 +109,9 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (!RoundManager.IsReady(PhotonNetwork.LocalPlayer))
+            if (!RoundManager.IsReady(PhotonNetwork.LocalPlayer) || !ShooterSceneFlow.HasAck(PhotonNetwork.LocalPlayer, ShooterSceneFlow.MapReadyKey, flow.MatchIndex))
             {
-                RoundManager.SetLocalReady(true);
+                ConfirmPlayerReady(flow.MatchIndex);
 
                 return;
             }

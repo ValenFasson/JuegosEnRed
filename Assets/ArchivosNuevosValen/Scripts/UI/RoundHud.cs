@@ -73,7 +73,18 @@ namespace Shooter.UI
                 text.Append("\nEsperando próxima ronda");
             }
 
+            int connected = 0;
+
+            foreach (Player player in PhotonNetwork.PlayerList)
+            {
+                if (!player.IsInactive)
+                {
+                    connected++;
+                }
+            }
+
             text.Append("\nAlive: ").Append(rounds.AliveCount);
+            text.Append("\nConnected: ").Append(connected);
 
             AppendWinner();
             AppendScores();
@@ -119,6 +130,15 @@ namespace Shooter.UI
             foreach (Player player in PhotonNetwork.PlayerList)
             {
                 text.Append('\n').Append(GetPlayerName(player.ActorNumber)).Append(": ").Append(rounds.ScoreOf(player.ActorNumber)).Append(" / ").Append(RoundManager.TargetScore);
+
+                if (player.IsInactive)
+                {
+                    text.Append(" (Disconnected)");
+                }
+                else if (!rounds.IsParticipant(player.ActorNumber) && rounds.Phase != RoundPhase.MatchEnded)
+                {
+                    text.Append(" (Waiting)");
+                }
             }
         }
 

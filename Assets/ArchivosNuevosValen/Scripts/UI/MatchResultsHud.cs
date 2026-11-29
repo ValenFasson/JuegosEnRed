@@ -48,7 +48,9 @@ namespace Shooter.UI
 
             bool visible = PhotonNetwork.InRoom && (flow != null ? flow.Phase == MatchFlowPhase.Results : rounds.Phase == RoundPhase.MatchEnded);
 
-            if (panel.activeSelf != visible)
+            bool changed = panel.activeSelf != visible;
+
+            if (changed)
             {
                 panel.SetActive(visible);
             }
@@ -58,6 +60,19 @@ namespace Shooter.UI
                 return;
             }
 
+            if (changed)
+            {
+                RefreshResults(flow);
+            }
+
+            if (footer != null)
+            {
+                footer.text = flow != null ? $"Siguiente partida en {Mathf.CeilToInt(flow.SecondsRemaining)}s" : string.Empty;
+            }
+        }
+
+        private void RefreshResults(ShooterSceneFlow flow)
+        {
             if (title != null)
             {
                 title.text = flow != null && flow.MatchAborted ? "Partida interrumpida" : "Resultados de la partida";
@@ -99,9 +114,14 @@ namespace Shooter.UI
             }
 
 
-            if (footer != null)
+            float fontSize = Mathf.Min(32f, 440f / Mathf.Max(1, entries.Length + 1));
+
+            foreach (TMP_Text column in new[] { players, kills, deaths, scores })
             {
-                footer.text = flow != null ? $"Siguiente partida en {Mathf.CeilToInt(flow.SecondsRemaining)}s" : string.Empty;
+                if (column != null)
+                {
+                    column.fontSize = fontSize;
+                }
             }
         }
     }

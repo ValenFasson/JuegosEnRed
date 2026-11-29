@@ -109,7 +109,7 @@ namespace Shooter.Rounds
             Player[] connected = PhotonNetwork.PlayerList.Where(IsReady).ToArray();
 
             int[] actors = connected.Select(player => player.ActorNumber).ToArray();
-            int[] dead = GetDeadActors(connected);
+            int[] dead = GetDeadActors();
 
             bool prepared = ArePlayersPrepared(connected);
 
@@ -213,14 +213,19 @@ namespace Shooter.Rounds
             return RoundCombatContext.IsResetConfirmed(actor, RoundCombatContext.MatchIndex, RoundNumber);
         }
 
-        private int[] GetDeadActors(Player[] connected)
+        private int[] GetDeadActors()
         {
             if (useCombatHealth)
             {
-                return connected.Where(player => IsCombatDead(player.ActorNumber)).Select(player => player.ActorNumber).ToArray();
+                return state.Alive.Where(IsCombatDead).ToArray();
             }
 
-            return connected.Where(HasReportedDeath).Select(player => player.ActorNumber).ToArray();
+            return state.Alive.Where(actor =>
+            {
+                Player player = PhotonNetwork.CurrentRoom.GetPlayer(actor);
+
+                return player != null && HasReportedDeath(player);
+            }).ToArray();
         }
 
         private bool HasReportedDeath(Player player)

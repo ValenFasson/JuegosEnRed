@@ -220,6 +220,7 @@ namespace Shooter.Rounds.Tests
 
             CollectionAssert.AreEqual(Two, state.Alive);
         }
+
         [Test]
         public void StatisticsCountUniqueDeathsAndAttributedKills()
         {
@@ -257,6 +258,15 @@ namespace Shooter.Rounds.Tests
             Assert.That(after.Actors, Does.Contain(3));
             Assert.That(after.Participants, Does.Not.Contain(3));
             Assert.That(after.Statistics.Names[2], Is.EqualTo("Three"));
+        }
+
+        [Test]
+        public void DisconnectionDoesNotCreateDeathOrKill()
+        {
+            RoundState after = StartRound(Two).Advance(6000, new[] { 2 }, None, Countdown, Intermission);
+
+            Assert.That(after.Statistics.Deaths[0], Is.Zero);
+            Assert.That(after.Statistics.Kills[1], Is.Zero);
         }
 
     }
