@@ -26,6 +26,7 @@ namespace Shooter.Networking
         private bool previousRunInBackground;
 
         private GameObject localPlayer;
+        private SceneLoadingOverlay loadingOverlay;
 
         public string Status { get; private set; } = "Waiting";
 
@@ -36,12 +37,23 @@ namespace Shooter.Networking
 
         private void Start()
         {
+            if (ShooterSceneFlow.Active != null)
+            {
+                enabled = false;
+
+                return;
+            }
+
+            loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
+
             maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
 
             if (!ValidateConfiguration())
             {
                 return;
             }
+
+            loadingOverlay.SetVisible(true);
 
             Connect();
         }
@@ -212,7 +224,11 @@ namespace Shooter.Networking
             if (player == null || !player.IsInitialized || !RoundManager.SetLocalReady(true))
             {
                 AbortJoin("Player initialization failed.");
+
+                yield break;
             }
+
+            loadingOverlay.SetVisible(false);
         }
 
         private void AbortJoin(string message)
@@ -227,6 +243,8 @@ namespace Shooter.Networking
 
         private void SetError(string message)
         {
+            loadingOverlay?.SetVisible(false);
+
             Status = message;
 
             Debug.LogError(message, this);
@@ -248,6 +266,8 @@ namespace Shooter.Networking
 
         public override void OnDisconnected(DisconnectCause cause)
         {
+            loadingOverlay?.SetVisible(false);
+
             joining = false;
             localPlayer = null;
 
@@ -256,6 +276,8 @@ namespace Shooter.Networking
 
         public override void OnLeftRoom()
         {
+            loadingOverlay?.SetVisible(false);
+
             joining = false;
             localPlayer = null;
 

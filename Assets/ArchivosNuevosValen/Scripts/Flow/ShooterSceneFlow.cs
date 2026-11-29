@@ -24,7 +24,8 @@ namespace Shooter.Flow
         InMatch,
         Results,
         Cleanup,
-        Abort
+        Abort,
+        LobbyCleanup
     }
 
     public interface IMatchMapSelector
@@ -37,7 +38,8 @@ namespace Shooter.Flow
     {
         private const string RevisionKey = "sf.rev";
         private const string StateKey = "sf.state";
-        private const string LobbyReadyKey = "sf.lobbyReady";
+        internal const string LobbyReadyKey = "sf.lobbyReady";
+        internal const string LobbyCleanupKey = "sf.lobbyCleanup";
 
         internal const string MapReadyKey = "sf.mapReady";
         internal const string CleanupReadyKey = "sf.cleanReady";
@@ -78,6 +80,8 @@ namespace Shooter.Flow
         private bool priorRunInBackground;
 
         private float nextTick;
+        private SceneLoadingOverlay loadingOverlay;
+        private int displayedMatch = int.MinValue;
 
         public static ShooterSceneFlow Active { get; private set; }
 
@@ -89,6 +93,10 @@ namespace Shooter.Flow
         public bool UsesCombatHealth => useCombatHealth;
 
         public MatchFlowPhase Phase => TryRead(out Snapshot state) ? state.Phase : MatchFlowPhase.Lobby;
+
+        public bool IsLobbyActive => TryRead(out Snapshot state) && IsLobbyPhase(state.Phase) && SceneManager.GetActiveScene().name == state.Scene;
+
+        internal int Revision => TryRead(out Snapshot state) ? state.Revision : int.MinValue;
 
         public int MatchIndex => TryRead(out Snapshot state) ? state.MatchIndex : -1;
 
@@ -170,6 +178,8 @@ namespace Shooter.Flow
 
             DontDestroyOnLoad(gameObject);
 
+            loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
+
             priorRunInBackground = Application.runInBackground;
 
             Application.runInBackground = true;
@@ -177,6 +187,8 @@ namespace Shooter.Flow
 
         private void Update()
         {
+            RefreshLoadingOverlay();
+
             if (!CanUpdate())
             {
                 return;
@@ -268,9 +280,15 @@ namespace Shooter.Flow
 
             Status = "Connecting";
 
+            displayedMatch = int.MinValue;
+
+            loadingOverlay.SetVisible(true);
+
             if (!PhotonNetwork.ConnectUsingSettings(settings))
             {
                 PhotonNetwork.AutomaticallySyncScene = false;
+
+                loadingOverlay.SetVisible(false);
 
                 SetError("Connection request failed.");
             }
@@ -346,6 +364,7 @@ namespace Shooter.Flow
             Hashtable properties = new Hashtable
             {
                 { LobbyReadyKey, int.MinValue },
+                { LobbyCleanupKey, int.MinValue },
                 { MapReadyKey, int.MinValue },
                 { CleanupReadyKey, int.MinValue }
             };
@@ -424,15 +443,48 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (IsLobbyPhase(state.Phase) || state.Phase == MatchFlowPhase.Results || state.Phase == MatchFlowPhase.Cleanup)
+            if (state.Phase == MatchFlowPhase.Results || state.Phase == MatchFlowPhase.Cleanup)
             {
                 UnlockCursor();
+            }
+        }
+
+        private void RefreshLoadingOverlay()
+        {
+            if (loadingOverlay == null || wantsMenu || !TryRead(out Snapshot state))
+            {
+                return;
+            }
+
+            if (SceneManager.GetActiveScene().name != state.Scene || state.Phase == MatchFlowPhase.LobbyCleanup || state.Phase == MatchFlowPhase.LoadingMap)
+            {
+                loadingOverlay.SetVisible(true);
+
+                return;
             }
 
             if (IsLobbyPhase(state.Phase))
             {
-                Acknowledge(LobbyReadyKey, state.MatchIndex);
+                loadingOverlay.SetVisible(!HasAck(PhotonNetwork.LocalPlayer, LobbyReadyKey, state.MatchIndex));
+
+                return;
             }
+
+            if (state.Phase == MatchFlowPhase.InMatch && displayedMatch != state.MatchIndex)
+            {
+                RoundManager rounds = RoundManager.Active;
+
+                if (rounds == null || rounds.Phase != RoundPhase.Playing)
+                {
+                    loadingOverlay.SetVisible(true);
+
+                    return;
+                }
+
+                displayedMatch = state.MatchIndex;
+            }
+
+            loadingOverlay.SetVisible(false);
         }
 
         private void UpdateRoomAvailability(Snapshot state)
@@ -464,6 +516,10 @@ namespace Shooter.Flow
 
                 case MatchFlowPhase.LobbyCountdown:
                     ProcessLobbyCountdown(state, players, enoughPlayers);
+                    break;
+
+                case MatchFlowPhase.LobbyCleanup:
+                    ProcessLobbyCleanup(state, players, enoughPlayers);
                     break;
 
                 case MatchFlowPhase.LoadingMap:
@@ -510,7 +566,29 @@ namespace Shooter.Flow
 
             string map = string.IsNullOrEmpty(state.PendingMap) ? SelectMap(state.MatchIndex + 1) : state.PendingMap;
 
-            BeginMatch(state, map);
+            Commit(state, MatchFlowPhase.LobbyCleanup, state.MatchIndex, lobbyScene, Deadline(loadTimeoutSeconds), map);
+        }
+
+        private void ProcessLobbyCleanup(Snapshot state, Player[] players, bool enoughPlayers)
+        {
+            if (!AllAcknowledged(players, LobbyCleanupKey, state.Revision))
+            {
+                if (Expired(state))
+                {
+                    Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+                }
+
+                return;
+            }
+
+            if (!enoughPlayers)
+            {
+                Commit(state, MatchFlowPhase.Lobby, state.MatchIndex, lobbyScene, 0, state.PendingMap);
+
+                return;
+            }
+
+            BeginMatch(state, state.PendingMap);
         }
 
         private void ProcessLoadingMap(Snapshot state, Player[] players, bool enoughPlayers)
@@ -635,6 +713,8 @@ namespace Shooter.Flow
 
         private void LoadTargetScene(Snapshot state)
         {
+            loadingOverlay.SetVisible(true);
+
             if ((state.Phase == MatchFlowPhase.LoadingMap || state.Phase == MatchFlowPhase.Cleanup) && Expired(state))
             {
                 Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
@@ -782,7 +862,7 @@ namespace Shooter.Flow
             return player.SetCustomProperties(properties);
         }
 
-        private static bool HasAck(Player player, string key, int index)
+        internal static bool HasAck(Player player, string key, int index)
         {
             return player.CustomProperties.TryGetValue(key, out object value) && value is int number && number == index;
         }
@@ -819,7 +899,7 @@ namespace Shooter.Flow
                 return 0f;
             }
 
-            if (state.Phase != MatchFlowPhase.LobbyCountdown && state.Phase != MatchFlowPhase.Results && state.Phase != MatchFlowPhase.LoadingMap && state.Phase != MatchFlowPhase.Cleanup)
+            if (state.Phase != MatchFlowPhase.LobbyCountdown && state.Phase != MatchFlowPhase.LobbyCleanup && state.Phase != MatchFlowPhase.Results && state.Phase != MatchFlowPhase.LoadingMap && state.Phase != MatchFlowPhase.Cleanup)
             {
                 return 0f;
             }
@@ -880,6 +960,12 @@ namespace Shooter.Flow
 
         private void OpenMenu()
         {
+            loadingOverlay.SetVisible(false);
+
+            Shooter.Chat.RoomTextChat.ClearSession();
+
+            displayedMatch = int.MinValue;
+
             busy = false;
             wantsMenu = false;
 
@@ -956,6 +1042,8 @@ namespace Shooter.Flow
 
         public override void OnRoomPropertiesUpdate(Hashtable changed)
         {
+            RefreshLoadingOverlay();
+
             nextTick = 0f;
         }
 

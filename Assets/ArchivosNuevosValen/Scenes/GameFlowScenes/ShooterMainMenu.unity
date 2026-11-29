@@ -485,18 +485,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterSceneFlow
   mainMenuSceneAsset: {fileID: 102900000, guid: e7b719b15b48d8f42a6d437679969911, type: 3}
-  lobbySceneAsset: {fileID: 102900000, guid: 1a29922dbcbc9a74ea6c4fcaf7a4b9f3, type: 3}
+  lobbySceneAsset: {fileID: 102900000, guid: bf7e347a9f0198b49900fa935a763732, type: 3}
   mapSceneAssets:
   - {fileID: 102900000, guid: 1a29922dbcbc9a74ea6c4fcaf7a4b9f3, type: 3}
-  - {fileID: 0}
   mapSelector: {fileID: 0}
   mainMenuScene: ShooterMainMenu
   lobbyScene: ShooterLobby
   mapScenes:
-  - ShooterMap01
-  - ShooterMap02
+  - TestSceneValen
   roomName: Shootergame
-  gameVersion: shooter-flow-1
+  gameVersion: shooter-flow-2
   maxPlayers: 2
   nickname: 
   useCombatHealth: 0

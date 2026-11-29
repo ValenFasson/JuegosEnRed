@@ -15,6 +15,12 @@ EditorBuildSettings:
     path: Assets/Scenes/CounterLikeGame/PlayerTestScene.unity
     guid: a84a8170fe97c534b9b722fa37d9f36f
   - enabled: 1
+    path: Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/ShooterMainMenu.unity
+    guid: e7b719b15b48d8f42a6d437679969911
+  - enabled: 1
+    path: Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/ShooterLobby.unity
+    guid: bf7e347a9f0198b49900fa935a763732
+  - enabled: 1
     path: Assets/ArchivosNuevosValen/Scenes/TestSceneValen.unity
     guid: 1a29922dbcbc9a74ea6c4fcaf7a4b9f3
   m_configObjects:
