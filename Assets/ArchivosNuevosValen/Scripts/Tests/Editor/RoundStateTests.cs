@@ -5,16 +5,18 @@ namespace Shooter.Rounds.Tests
 {
     public sealed class RoundStateTests
     {
-        private static readonly int[] Two = { 1, 2 };
-        private static readonly int[] Three = { 1, 2, 3 };
-        private static readonly int[] None = Array.Empty<int>();
         private const int Countdown = 5000;
         private const int Intermission = 4000;
 
+        private static readonly int[] Two = { 1, 2 };
+        private static readonly int[] Three = { 1, 2, 3 };
+        private static readonly int[] None = Array.Empty<int>();
+
         private static RoundState StartRound(int[] actors, int now = 0)
         {
-            return RoundState.Initial.Advance(now, actors, None, Countdown, Intermission)
-                .Advance(unchecked(now + Countdown), actors, None, Countdown, Intermission);
+            RoundState state = RoundState.Initial.Advance(now, actors, None, Countdown, Intermission);
+
+            return state.Advance(unchecked(now + Countdown), actors, None, Countdown, Intermission);
         }
 
         [Test]
@@ -27,6 +29,7 @@ namespace Shooter.Rounds.Tests
         public void CountdownUsesServerDeadline()
         {
             RoundState state = RoundState.Initial.Advance(100, Two, None, Countdown, Intermission);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.Countdown));
             Assert.That(state.Advance(5099, Two, None, Countdown, Intermission), Is.Null);
             Assert.That(state.Advance(5100, Two, None, Countdown, Intermission).Phase, Is.EqualTo(RoundPhase.Playing));
@@ -36,6 +39,7 @@ namespace Shooter.Rounds.Tests
         public void CountdownWaitsUntilAvatarsConfirmSpawn()
         {
             RoundState state = RoundState.Initial.Advance(0, Two, None, Countdown, Intermission);
+
             Assert.That(state.Advance(5000, Two, None, Countdown, Intermission, false), Is.Null);
             Assert.That(state.Advance(5100, Two, None, Countdown, Intermission, true).Phase, Is.EqualTo(RoundPhase.Playing));
         }
@@ -44,10 +48,15 @@ namespace Shooter.Rounds.Tests
         public void CountdownWaitsForRemainingParticipantsAndKeepsSpawnRoster()
         {
             RoundState state = RoundState.Initial.Advance(0, Three, None, Countdown, Intermission);
+
             int[] remaining = { 1, 3 };
+
             Assert.That(state.Advance(5000, remaining, None, Countdown, Intermission, false), Is.Null);
+
             state = state.Advance(5100, remaining, None, Countdown, Intermission, true);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.Playing));
+
             CollectionAssert.AreEqual(remaining, state.Alive);
             CollectionAssert.AreEqual(Three, state.Participants);
         }
@@ -56,7 +65,9 @@ namespace Shooter.Rounds.Tests
         public void CountdownCancelsWhenOnlyOneRemains()
         {
             RoundState state = RoundState.Initial.Advance(0, Two, None, Countdown, Intermission);
+
             state = state.Advance(100, new[] { 2 }, None, Countdown, Intermission);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.Waiting));
             Assert.That(state.ScoreOf(2), Is.Zero);
         }
@@ -65,7 +76,9 @@ namespace Shooter.Rounds.Tests
         public void ThreePlayersContinueAfterFirstDeath()
         {
             RoundState state = StartRound(Three).Advance(6000, Three, new[] { 1 }, Countdown, Intermission);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.Playing));
+
             CollectionAssert.AreEquivalent(new[] { 2, 3 }, state.Alive);
             CollectionAssert.AreEqual(Three, state.Participants);
         }
@@ -74,6 +87,7 @@ namespace Shooter.Rounds.Tests
         public void DuplicateEliminationDoesNotAwardAnotherPoint()
         {
             RoundState state = StartRound(Two).Advance(6000, Two, new[] { 1, 1 }, Countdown, Intermission);
+
             Assert.That(state.Winner, Is.EqualTo(2));
             Assert.That(state.ScoreOf(2), Is.EqualTo(1));
             Assert.That(state.Advance(7000, Two, new[] { 1 }, Countdown, Intermission), Is.Null);
@@ -83,18 +97,29 @@ namespace Shooter.Rounds.Tests
         public void FifthVictoryEndsMatch()
         {
             RoundState state = RoundState.Initial;
+
             int now = 0;
-            for (int i = 1; i <= 5; i++)
+
+            for (int i = 1; i <= RoundState.TargetScore; i++)
             {
                 state = state.Advance(now, Two, None, Countdown, Intermission);
+
                 Assert.That(state.Number, Is.EqualTo(i));
+
                 now += Countdown;
+
                 state = state.Advance(now, Two, None, Countdown, Intermission);
-                state = state.Advance(++now, Two, new[] { 1 }, Countdown, Intermission);
+
+                now++;
+
+                state = state.Advance(now, Two, new[] { 1 }, Countdown, Intermission);
+
                 Assert.That(state.ScoreOf(2), Is.EqualTo(i));
-                Assert.That(state.Phase, Is.EqualTo(i == 5 ? RoundPhase.MatchEnded : RoundPhase.RoundEnded));
+                Assert.That(state.Phase, Is.EqualTo(i == RoundState.TargetScore ? RoundPhase.MatchEnded : RoundPhase.RoundEnded));
+
                 now += Intermission;
             }
+
             Assert.That(state.Advance(now, Two, None, Countdown, Intermission), Is.Null);
         }
 
@@ -102,6 +127,7 @@ namespace Shooter.Rounds.Tests
         public void ZeroSurvivorsIsDraw()
         {
             RoundState state = StartRound(Two).Advance(6000, Two, Two, Countdown, Intermission);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.RoundEnded));
             Assert.That(state.Winner, Is.Zero);
             Assert.That(state.ScoreOf(1) + state.ScoreOf(2), Is.Zero);
@@ -111,10 +137,15 @@ namespace Shooter.Rounds.Tests
         public void LateJoinerWaitsForNextRound()
         {
             RoundState state = StartRound(Two);
+
             Assert.That(state.Advance(6000, Three, None, Countdown, Intermission), Is.Null);
+
             state = state.Advance(6001, Three, new[] { 1 }, Countdown, Intermission);
+
             Assert.That(state.Winner, Is.EqualTo(2));
+
             state = state.Advance(6001 + Intermission, Three, None, Countdown, Intermission);
+
             CollectionAssert.AreEqual(Three, state.Alive);
         }
 
@@ -122,9 +153,12 @@ namespace Shooter.Rounds.Tests
         public void DepartureDuringCombatCountsAsElimination()
         {
             RoundState state = StartRound(Two).Advance(6000, new[] { 2 }, None, Countdown, Intermission);
+
             Assert.That(state.Winner, Is.EqualTo(2));
             Assert.That(state.ScoreOf(2), Is.EqualTo(1));
+
             state = state.Advance(10000, new[] { 2 }, None, Countdown, Intermission);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.Waiting));
             Assert.That(state.ScoreOf(2), Is.EqualTo(1));
         }
@@ -133,7 +167,9 @@ namespace Shooter.Rounds.Tests
         public void CountdownSurvivesSignedTimestampWrap()
         {
             int now = int.MaxValue - 1000;
+
             RoundState state = StartRound(Two, now);
+
             Assert.That(state.Phase, Is.EqualTo(RoundPhase.Playing));
         }
 
@@ -142,9 +178,47 @@ namespace Shooter.Rounds.Tests
         {
             RoundState before = StartRound(Two);
             RoundState after = before.Advance(6000, Two, new[] { 1 }, Countdown, Intermission);
+
             Assert.That(after.Revision, Is.EqualTo(before.Revision + 1));
             Assert.That(before.ScoreOf(2), Is.Zero);
+
             CollectionAssert.AreEqual(Two, before.Alive);
+        }
+
+        [Test]
+        public void NewMatchResetsScores()
+        {
+            RoundState previousMatch = StartRound(Two).Advance(6000, Two, new[] { 1 }, Countdown, Intermission);
+
+            RoundState newMatch = RoundState.Initial;
+
+            Assert.That(previousMatch.ScoreOf(2), Is.EqualTo(1));
+            Assert.That(newMatch.ScoreOf(1), Is.Zero);
+            Assert.That(newMatch.ScoreOf(2), Is.Zero);
+            Assert.That(newMatch.Phase, Is.EqualTo(RoundPhase.Waiting));
+        }
+
+        [Test]
+        public void NewMatchStartsFromFirstRound()
+        {
+            RoundState state = RoundState.Initial.Advance(0, Two, None, Countdown, Intermission);
+
+            Assert.That(state.Number, Is.EqualTo(1));
+            Assert.That(state.Phase, Is.EqualTo(RoundPhase.Countdown));
+        }
+
+        [Test]
+        public void NextRoundPreservesMatchScores()
+        {
+            RoundState state = StartRound(Two).Advance(6000, Two, new[] { 1 }, Countdown, Intermission);
+
+            state = state.Advance(6000 + Intermission, Two, None, Countdown, Intermission);
+
+            Assert.That(state.Number, Is.EqualTo(2));
+            Assert.That(state.ScoreOf(2), Is.EqualTo(1));
+            Assert.That(state.Phase, Is.EqualTo(RoundPhase.Countdown));
+
+            CollectionAssert.AreEqual(Two, state.Alive);
         }
     }
 }

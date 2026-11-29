@@ -1,0 +1,937 @@
+using System;
+using System.Linq;
+using Photon.Pun;
+using Photon.Realtime;
+using Shooter.Rounds;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using Hashtable = ExitGames.Client.Photon.Hashtable;
+
+namespace Shooter.Flow
+{
+    public enum MatchFlowPhase
+    {
+        Lobby,
+        LobbyCountdown,
+        LoadingMap,
+        InMatch,
+        Results,
+        Cleanup,
+        Abort
+    }
+
+    public interface IMatchMapSelector
+    {
+        string GetMap(int zeroBasedMatchIndex);
+    }
+
+    [DisallowMultipleComponent]
+    public sealed class ShooterSceneFlow : MonoBehaviourPunCallbacks
+    {
+        private const string RevisionKey = "sf.rev";
+        private const string StateKey = "sf.state";
+        private const string LobbyReadyKey = "sf.lobbyReady";
+
+        internal const string MapReadyKey = "sf.mapReady";
+        internal const string CleanupReadyKey = "sf.cleanReady";
+
+        private const int MinimumPlayers = 2;
+        private const float TickInterval = 0.2f;
+
+        [Header("Scenes")]
+        [SerializeField] private string mainMenuScene = "ShooterMainMenu";
+        [SerializeField] private string lobbyScene = "ShooterLobby";
+        [SerializeField] private string[] mapScenes = { "ShooterMap01", "ShooterMap02" };
+        [SerializeField] private MonoBehaviour mapSelector;
+
+        [Header("Room")]
+        [SerializeField] private string roomName = "Valen-Shooter-Flow";
+        [SerializeField] private string gameVersion = "shooter-flow-1";
+        [SerializeField, Range(2, 16)] private int maxPlayers = 2;
+        [SerializeField] private string nickname;
+        [SerializeField] private bool useCombatHealth;
+
+        [Header("Timing")]
+        [SerializeField, Range(1, 60)] private int lobbyCountdownSeconds = 5;
+        [SerializeField, Range(1, 60)] private int resultsSeconds = 8;
+        [SerializeField, Range(10, 180)] private int loadTimeoutSeconds = 60;
+
+        private bool busy;
+        private bool wantsMenu;
+        private bool quitting;
+        private bool priorRunInBackground;
+
+        private float nextTick;
+
+        public static ShooterSceneFlow Active { get; private set; }
+
+        public string Status { get; private set; } = "Ready";
+
+        public int MaxPlayers => maxPlayers;
+
+        public bool IsBusy => busy;
+        public bool UsesCombatHealth => useCombatHealth;
+
+        public MatchFlowPhase Phase => TryRead(out Snapshot state) ? state.Phase : MatchFlowPhase.Lobby;
+
+        public int MatchIndex => TryRead(out Snapshot state) ? state.MatchIndex : -1;
+
+        public string TargetScene => TryRead(out Snapshot state) ? state.Scene : string.Empty;
+
+        public bool MatchAborted => TryRead(out Snapshot state) && state.Aborted;
+
+        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene;
+
+        public float SecondsRemaining => GetRemainingSeconds();
+
+        private readonly struct Snapshot
+        {
+            public readonly int Revision;
+            public readonly int MatchIndex;
+            public readonly int Deadline;
+
+            public readonly MatchFlowPhase Phase;
+
+            public readonly string Scene;
+            public readonly string PendingMap;
+
+            public readonly bool Aborted;
+
+            public Snapshot(int revision, MatchFlowPhase phase, int index, string scene, int deadline, string pendingMap = "", bool aborted = false)
+            {
+                Revision = revision;
+                Phase = phase;
+                MatchIndex = index;
+                Scene = scene;
+                Deadline = deadline;
+                PendingMap = pendingMap;
+                Aborted = aborted;
+            }
+        }
+
+        private void Awake()
+        {
+            if (Active != null && Active != this)
+            {
+                Destroy(gameObject);
+
+                return;
+            }
+
+            Active = this;
+
+            DontDestroyOnLoad(gameObject);
+
+            priorRunInBackground = Application.runInBackground;
+
+            Application.runInBackground = true;
+        }
+
+        private void Update()
+        {
+            if (!CanUpdate())
+            {
+                return;
+            }
+
+            nextTick = Time.unscaledTime + TickInterval;
+
+            if (!TryRead(out Snapshot state))
+            {
+                return;
+            }
+
+            if (state.Phase == MatchFlowPhase.Abort)
+            {
+                Status = "Match interrupted.";
+
+                LeaveToMenu();
+
+                return;
+            }
+
+            bool inTargetScene = SceneManager.GetActiveScene().name == state.Scene;
+
+            UpdateLocalState(state, inTargetScene);
+
+            if (!PhotonNetwork.IsMasterClient)
+            {
+                return;
+            }
+
+            UpdateRoomAvailability(state);
+
+            if (!inTargetScene)
+            {
+                LoadTargetScene(state);
+
+                return;
+            }
+
+            ProcessPhase(state);
+        }
+
+        private bool CanUpdate()
+        {
+            return Active == this && !wantsMenu && PhotonNetwork.InRoom && PhotonNetwork.IsMessageQueueRunning && Time.unscaledTime >= nextTick;
+        }
+
+        public void ConnectAndJoin()
+        {
+            if (Active != this || busy || PhotonNetwork.InRoom)
+            {
+                return;
+            }
+
+            if (!ValidateConfiguration())
+            {
+                return;
+            }
+
+            if (PhotonNetwork.IsConnected)
+            {
+                SetError("A network session is already active.");
+
+                return;
+            }
+
+            if (PhotonNetwork.PhotonServerSettings == null || string.IsNullOrWhiteSpace(PhotonNetwork.PhotonServerSettings.AppSettings.AppIdRealtime))
+            {
+                SetError("Configure the Photon AppId.");
+
+                return;
+            }
+
+            Connect();
+        }
+
+        private void Connect()
+        {
+            PhotonNetwork.AutomaticallySyncScene = true;
+
+            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(nickname) ? $"Player-{UnityEngine.Random.Range(1000, 10000)}" : nickname.Trim();
+
+            AppSettings settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
+
+            settings.AppVersion = gameVersion;
+
+            wantsMenu = false;
+            busy = true;
+
+            Status = "Connecting";
+
+            if (!PhotonNetwork.ConnectUsingSettings(settings))
+            {
+                PhotonNetwork.AutomaticallySyncScene = false;
+
+                SetError("Connection request failed.");
+            }
+        }
+
+        private bool ValidateConfiguration()
+        {
+            if (maxPlayers < MinimumPlayers || maxPlayers > 16 || string.IsNullOrWhiteSpace(roomName) || string.IsNullOrWhiteSpace(gameVersion))
+            {
+                SetError("Invalid room configuration.");
+
+                return false;
+            }
+
+            if (!CanLoad(mainMenuScene) || !CanLoad(lobbyScene) || mainMenuScene == lobbyScene)
+            {
+                SetError("Invalid menu or lobby scene.");
+
+                return false;
+            }
+
+            if (mapScenes == null || mapScenes.Length == 0 || mapScenes.Distinct().Count() != mapScenes.Length)
+            {
+                SetError("Invalid map list.");
+
+                return false;
+            }
+
+            foreach (string map in mapScenes)
+            {
+                if (!CanLoad(map) || map == mainMenuScene || map == lobbyScene)
+                {
+                    SetError($"Invalid map: {map}");
+
+                    return false;
+                }
+            }
+
+            if (mapSelector != null && mapSelector is not IMatchMapSelector)
+            {
+                SetError("Invalid map selector.");
+
+                return false;
+            }
+
+            return true;
+        }
+
+        public override void OnConnectedToMaster()
+        {
+            if (!busy || wantsMenu || PhotonNetwork.InRoom)
+            {
+                return;
+            }
+
+            if (!ResetLocalProperties())
+            {
+                ReturnAfterFailure("Player properties initialization failed.");
+
+                return;
+            }
+
+            JoinRoom();
+        }
+
+        private bool ResetLocalProperties()
+        {
+            if (!RoundManager.SetLocalReady(false))
+            {
+                return false;
+            }
+
+            Hashtable properties = new Hashtable
+            {
+                { LobbyReadyKey, int.MinValue },
+                { MapReadyKey, int.MinValue },
+                { CleanupReadyKey, int.MinValue }
+            };
+
+            return PhotonNetwork.LocalPlayer.SetCustomProperties(properties);
+        }
+
+        private void JoinRoom()
+        {
+            Snapshot initial = new Snapshot(0, MatchFlowPhase.Lobby, -1, lobbyScene, 0);
+
+            Hashtable properties = Encode(initial);
+
+            AddInitialRoundProperties(properties);
+
+            RoomOptions options = new RoomOptions
+            {
+                MaxPlayers = (byte)maxPlayers,
+                IsOpen = true,
+                IsVisible = true,
+                CleanupCacheOnLeave = true,
+                PlayerTtl = 0,
+                EmptyRoomTtl = 0,
+                BroadcastPropsChangeToAll = true,
+                CustomRoomProperties = properties
+            };
+
+            Status = $"Joining {roomName}";
+
+            if (!PhotonNetwork.JoinOrCreateRoom(roomName, options, TypedLobby.Default))
+            {
+                ReturnAfterFailure("Room request failed.");
+            }
+        }
+
+        public override void OnJoinedRoom()
+        {
+            busy = false;
+
+            Status = $"In room {PhotonNetwork.CurrentRoom.Name}";
+
+            if (!ValidateRoom())
+            {
+                ReturnAfterFailure("Incompatible room configuration.");
+
+                return;
+            }
+
+            nextTick = 0f;
+        }
+
+        private bool ValidateRoom()
+        {
+            if (!TryRead(out Snapshot state))
+            {
+                return false;
+            }
+
+            if (!PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoundManager.CombatModeKey, out object mode) || mode is not bool combat || combat != useCombatHealth)
+            {
+                return false;
+            }
+
+            if (PhotonNetwork.CurrentRoom.MaxPlayers != maxPlayers)
+            {
+                return false;
+            }
+
+            return state.Scene == lobbyScene || mapScenes.Contains(state.Scene);
+        }
+
+        private void UpdateLocalState(Snapshot state, bool inTargetScene)
+        {
+            if (!inTargetScene)
+            {
+                return;
+            }
+
+            if (IsLobbyPhase(state.Phase) || state.Phase == MatchFlowPhase.Results || state.Phase == MatchFlowPhase.Cleanup)
+            {
+                UnlockCursor();
+            }
+
+            if (IsLobbyPhase(state.Phase))
+            {
+                Acknowledge(LobbyReadyKey, state.MatchIndex);
+            }
+        }
+
+        private void UpdateRoomAvailability(Snapshot state)
+        {
+            bool open = IsLobbyPhase(state.Phase) && !(state.Phase == MatchFlowPhase.LobbyCountdown && Expired(state));
+
+            if (PhotonNetwork.CurrentRoom.IsOpen != open)
+            {
+                PhotonNetwork.CurrentRoom.IsOpen = open;
+            }
+
+            if (PhotonNetwork.CurrentRoom.IsVisible != open)
+            {
+                PhotonNetwork.CurrentRoom.IsVisible = open;
+            }
+        }
+
+        private void ProcessPhase(Snapshot state)
+        {
+            Player[] players = PhotonNetwork.PlayerList.Where(player => !player.IsInactive).ToArray();
+
+            bool enoughPlayers = players.Length >= MinimumPlayers;
+
+            switch (state.Phase)
+            {
+                case MatchFlowPhase.Lobby:
+                    ProcessLobby(state, players, enoughPlayers);
+                    break;
+
+                case MatchFlowPhase.LobbyCountdown:
+                    ProcessLobbyCountdown(state, players, enoughPlayers);
+                    break;
+
+                case MatchFlowPhase.LoadingMap:
+                    ProcessLoadingMap(state, players, enoughPlayers);
+                    break;
+
+                case MatchFlowPhase.InMatch:
+                    ProcessMatch(state, enoughPlayers);
+                    break;
+
+                case MatchFlowPhase.Results:
+                    ProcessResults(state);
+                    break;
+
+                case MatchFlowPhase.Cleanup:
+                    ProcessCleanup(state, players, enoughPlayers);
+                    break;
+            }
+        }
+
+        private void ProcessLobby(Snapshot state, Player[] players, bool enoughPlayers)
+        {
+            if (!enoughPlayers || !AllAcknowledged(players, LobbyReadyKey, state.MatchIndex))
+            {
+                return;
+            }
+
+            Commit(state, MatchFlowPhase.LobbyCountdown, state.MatchIndex, lobbyScene, Deadline(lobbyCountdownSeconds), state.PendingMap);
+        }
+
+        private void ProcessLobbyCountdown(Snapshot state, Player[] players, bool enoughPlayers)
+        {
+            if (!enoughPlayers || !AllAcknowledged(players, LobbyReadyKey, state.MatchIndex))
+            {
+                Commit(state, MatchFlowPhase.Lobby, state.MatchIndex, lobbyScene, 0, state.PendingMap);
+
+                return;
+            }
+
+            if (!Expired(state))
+            {
+                return;
+            }
+
+            string map = string.IsNullOrEmpty(state.PendingMap) ? SelectMap(state.MatchIndex + 1) : state.PendingMap;
+
+            BeginMatch(state, map);
+        }
+
+        private void ProcessLoadingMap(Snapshot state, Player[] players, bool enoughPlayers)
+        {
+            if (!enoughPlayers)
+            {
+                Commit(state, MatchFlowPhase.Cleanup, state.MatchIndex, state.Scene, Deadline(loadTimeoutSeconds), aborted: true);
+
+                return;
+            }
+
+            RoundManager rounds = RoundManager.Active;
+
+            bool allReady = players.All(player => HasAck(player, MapReadyKey, state.MatchIndex) && RoundManager.IsReady(player));
+
+            if (rounds != null && rounds.HasState && allReady)
+            {
+                Commit(state, MatchFlowPhase.InMatch, state.MatchIndex, state.Scene, 0);
+
+                return;
+            }
+
+            if (Expired(state))
+            {
+                Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+            }
+        }
+
+        private void ProcessMatch(Snapshot state, bool enoughPlayers)
+        {
+            RoundManager rounds = RoundManager.Active;
+
+            if (rounds != null && rounds.Phase == RoundPhase.MatchEnded)
+            {
+                Commit(state, MatchFlowPhase.Results, state.MatchIndex, state.Scene, Deadline(resultsSeconds));
+
+                return;
+            }
+
+            if (!enoughPlayers)
+            {
+                Commit(state, MatchFlowPhase.Results, state.MatchIndex, state.Scene, Deadline(resultsSeconds), aborted: true);
+            }
+        }
+
+        private void ProcessResults(Snapshot state)
+        {
+            if (!Expired(state))
+            {
+                return;
+            }
+
+            Commit(state, MatchFlowPhase.Cleanup, state.MatchIndex, state.Scene, Deadline(loadTimeoutSeconds), aborted: state.Aborted);
+        }
+
+        private void ProcessCleanup(Snapshot state, Player[] players, bool enoughPlayers)
+        {
+            if (!AllAcknowledged(players, CleanupReadyKey, state.MatchIndex))
+            {
+                if (Expired(state))
+                {
+                    Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+                }
+
+                return;
+            }
+
+            if (!enoughPlayers || state.Aborted)
+            {
+                Commit(state, MatchFlowPhase.Lobby, state.MatchIndex, lobbyScene, 0);
+
+                return;
+            }
+
+            string nextMap = SelectMap(state.MatchIndex + 1);
+
+            // PUN requires an intermediate scene to reload the same map.
+            if (nextMap == state.Scene)
+            {
+                Commit(state, MatchFlowPhase.Lobby, state.MatchIndex, lobbyScene, 0, nextMap);
+
+                return;
+            }
+
+            BeginMatch(state, nextMap);
+        }
+
+        private string SelectMap(int index)
+        {
+            if (mapSelector is IMatchMapSelector selector)
+            {
+                try
+                {
+                    string selected = selector.GetMap(index);
+
+                    if (mapScenes.Contains(selected) && CanLoad(selected))
+                    {
+                        return selected;
+                    }
+
+                    Debug.LogWarning("Invalid LiveOps map. Using fallback.", this);
+                }
+                catch (Exception exception)
+                {
+                    Debug.LogWarning(exception.Message, this);
+                }
+            }
+
+            return mapScenes[Math.Max(0, index) % mapScenes.Length];
+        }
+
+        private void BeginMatch(Snapshot state, string map)
+        {
+            if (!mapScenes.Contains(map) || !CanLoad(map))
+            {
+                Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+
+                return;
+            }
+
+            Commit(state, MatchFlowPhase.LoadingMap, state.MatchIndex + 1, map, Deadline(loadTimeoutSeconds), resetRounds: true);
+        }
+
+        private void LoadTargetScene(Snapshot state)
+        {
+            if ((state.Phase == MatchFlowPhase.LoadingMap || state.Phase == MatchFlowPhase.Cleanup) && Expired(state))
+            {
+                Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+
+                return;
+            }
+
+            if (!CanLoad(state.Scene))
+            {
+                Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+
+                return;
+            }
+
+            PhotonNetwork.LoadLevel(state.Scene);
+        }
+
+        private void Commit(Snapshot current, MatchFlowPhase phase, int index, string scene, int deadline, string pending = "", bool aborted = false, bool resetRounds = false)
+        {
+            if (!PhotonNetwork.InRoom || !PhotonNetwork.IsMasterClient)
+            {
+                return;
+            }
+
+            Hashtable expected = new Hashtable
+            {
+                { RevisionKey, current.Revision }
+            };
+
+            Snapshot next = new Snapshot(current.Revision + 1, phase, index, scene, deadline, pending, aborted);
+
+            Hashtable values = Encode(next);
+
+            if (resetRounds || current.Phase == MatchFlowPhase.InMatch)
+            {
+                if (!PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoundManager.RevisionKey, out object revision))
+                {
+                    return;
+                }
+
+                expected[RoundManager.RevisionKey] = revision;
+            }
+
+            if (resetRounds)
+            {
+                AddInitialRoundProperties(values);
+            }
+
+            PhotonNetwork.CurrentRoom.SetCustomProperties(values, expected);
+        }
+
+        private void AddInitialRoundProperties(Hashtable properties)
+        {
+            Hashtable initial = RoundManager.InitialRoomProperties(useCombatHealth);
+
+            foreach (object key in initial.Keys)
+            {
+                properties[key] = initial[key];
+            }
+        }
+
+        private static Hashtable Encode(Snapshot state)
+        {
+            object[] data = { (int)state.Phase, state.MatchIndex, state.Scene, state.Deadline, state.PendingMap, state.Aborted };
+
+            return new Hashtable
+            {
+                { RevisionKey, state.Revision },
+                { StateKey, data }
+            };
+        }
+
+        private static bool TryRead(out Snapshot state)
+        {
+            state = default;
+
+            if (!PhotonNetwork.InRoom)
+            {
+                return false;
+            }
+
+            Hashtable properties = PhotonNetwork.CurrentRoom.CustomProperties;
+
+            if (!properties.TryGetValue(RevisionKey, out object revisionValue) || revisionValue is not int revision)
+            {
+                return false;
+            }
+
+            if (!properties.TryGetValue(StateKey, out object raw) || raw is not object[] data || data.Length != 6)
+            {
+                return false;
+            }
+
+            if (data[0] is not int phase || !Enum.IsDefined(typeof(MatchFlowPhase), phase))
+            {
+                return false;
+            }
+
+            if (data[1] is not int index || data[2] is not string scene || data[3] is not int deadline || data[4] is not string pending || data[5] is not bool aborted)
+            {
+                return false;
+            }
+
+            state = new Snapshot(revision, (MatchFlowPhase)phase, index, scene, deadline, pending, aborted);
+
+            return true;
+        }
+
+        public static bool GuardRoundWrite(Hashtable expected)
+        {
+            if (Active == null)
+            {
+                return true;
+            }
+
+            if (!TryRead(out Snapshot state) || state.Phase != MatchFlowPhase.InMatch || !Active.CanRunRounds)
+            {
+                return false;
+            }
+
+            expected[RevisionKey] = state.Revision;
+
+            return true;
+        }
+
+        internal static bool Acknowledge(string key, int index)
+        {
+            if (!PhotonNetwork.InRoom)
+            {
+                return false;
+            }
+
+            Player player = PhotonNetwork.LocalPlayer;
+
+            if (HasAck(player, key, index))
+            {
+                return true;
+            }
+
+            Hashtable properties = new Hashtable
+            {
+                { key, index }
+            };
+
+            return player.SetCustomProperties(properties);
+        }
+
+        private static bool HasAck(Player player, string key, int index)
+        {
+            return player.CustomProperties.TryGetValue(key, out object value) && value is int number && number == index;
+        }
+
+        private static bool AllAcknowledged(Player[] players, string key, int index)
+        {
+            return players.All(player => HasAck(player, key, index));
+        }
+
+        private static bool IsLobbyPhase(MatchFlowPhase phase)
+        {
+            return phase == MatchFlowPhase.Lobby || phase == MatchFlowPhase.LobbyCountdown;
+        }
+
+        private static bool CanLoad(string scene)
+        {
+            return !string.IsNullOrWhiteSpace(scene) && Application.CanStreamedLevelBeLoaded(scene);
+        }
+
+        private static bool Expired(Snapshot state)
+        {
+            return unchecked(PhotonNetwork.ServerTimestamp - state.Deadline) >= 0;
+        }
+
+        private static int Deadline(int seconds)
+        {
+            return unchecked(PhotonNetwork.ServerTimestamp + seconds * 1000);
+        }
+
+        private float GetRemainingSeconds()
+        {
+            if (!TryRead(out Snapshot state))
+            {
+                return 0f;
+            }
+
+            if (state.Phase != MatchFlowPhase.LobbyCountdown && state.Phase != MatchFlowPhase.Results && state.Phase != MatchFlowPhase.LoadingMap && state.Phase != MatchFlowPhase.Cleanup)
+            {
+                return 0f;
+            }
+
+            return Mathf.Max(0f, unchecked(state.Deadline - PhotonNetwork.ServerTimestamp) / 1000f);
+        }
+
+        public void LeaveToMenu()
+        {
+            if (wantsMenu)
+            {
+                return;
+            }
+
+            wantsMenu = true;
+            busy = true;
+
+            Status = "Leaving room";
+
+            if (PhotonNetwork.InRoom)
+            {
+                if (!PhotonNetwork.LeaveRoom(false))
+                {
+                    wantsMenu = false;
+
+                    SetError("Leave request failed.");
+                }
+
+                return;
+            }
+
+            DisconnectOrOpenMenu();
+        }
+
+        private void DisconnectOrOpenMenu()
+        {
+            if (PhotonNetwork.IsConnected)
+            {
+                PhotonNetwork.Disconnect();
+
+                return;
+            }
+
+            OpenMenu();
+        }
+
+        private void ReturnAfterFailure(string message)
+        {
+            Status = message;
+
+            Debug.LogWarning(message, this);
+
+            wantsMenu = true;
+            busy = true;
+
+            DisconnectOrOpenMenu();
+        }
+
+        private void OpenMenu()
+        {
+            busy = false;
+            wantsMenu = false;
+
+            PhotonNetwork.AutomaticallySyncScene = false;
+
+            UnlockCursor();
+
+            if (CanLoad(mainMenuScene) && SceneManager.GetActiveScene().name != mainMenuScene)
+            {
+                SceneManager.LoadScene(mainMenuScene);
+            }
+        }
+
+        private static void UnlockCursor()
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void SetError(string message)
+        {
+            Status = message;
+            busy = false;
+
+            Debug.LogWarning(message, this);
+        }
+
+        public override void OnJoinRoomFailed(short code, string message)
+        {
+            ReturnAfterFailure($"Join failed {code}: {message}");
+        }
+
+        public override void OnCreateRoomFailed(short code, string message)
+        {
+            ReturnAfterFailure($"Create failed {code}: {message}");
+        }
+
+        public override void OnLeftRoom()
+        {
+            wantsMenu = true;
+
+            DisconnectOrOpenMenu();
+        }
+
+        public override void OnDisconnected(DisconnectCause cause)
+        {
+            if (quitting)
+            {
+                return;
+            }
+
+            if (!wantsMenu)
+            {
+                Status = $"Disconnected: {cause}";
+            }
+
+            OpenMenu();
+        }
+
+        public override void OnMasterClientSwitched(Player newMaster)
+        {
+            nextTick = 0f;
+        }
+
+        public override void OnPlayerEnteredRoom(Player player)
+        {
+            nextTick = 0f;
+        }
+
+        public override void OnPlayerLeftRoom(Player player)
+        {
+            nextTick = 0f;
+        }
+
+        public override void OnRoomPropertiesUpdate(Hashtable changed)
+        {
+            nextTick = 0f;
+        }
+
+        public override void OnPlayerPropertiesUpdate(Player player, Hashtable changed)
+        {
+            nextTick = 0f;
+        }
+
+        private void OnApplicationQuit()
+        {
+            quitting = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (Active != this)
+            {
+                return;
+            }
+
+            Active = null;
+
+            Application.runInBackground = priorRunInBackground;
+        }
+    }
+}

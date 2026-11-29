@@ -1,11 +1,14 @@
+using System.Collections;
 using Photon.Pun;
 using Photon.Realtime;
+using Shooter.Flow;
+using Shooter.Players;
 using Shooter.Rounds;
 using UnityEngine;
 
 namespace Shooter.Networking
 {
-    // Temporary connection harness for a single test scene, not the final lobby.
+    // Test scene only.
     [DisallowMultipleComponent]
     public sealed class ShooterSession : MonoBehaviourPunCallbacks
     {
@@ -14,137 +17,262 @@ namespace Shooter.Networking
         [SerializeField] private string gameVersion = "shooter-dev-4";
         [SerializeField, Range(2, 16)] private int maxPlayers = 4;
         [SerializeField] private string nickname;
-        // INTEGRATION: final lobby should initialize room properties through
-        // RoundManager.InitialRoomProperties and manage avatar readiness/spawning.
-        // This bootstrap deliberately does not load maps or call Remote Config.
-        [SerializeField] private string playerPrefab = "ShooterPlayer";
+        [SerializeField] private string playerPrefab = "TestPlayerValen";
+
         private bool joining;
         private bool attempted;
         private bool ownsConnection;
         private bool quitting;
         private bool previousRunInBackground;
+
         private GameObject localPlayer;
+
         public string Status { get; private set; } = "Waiting";
 
         private void Start()
         {
+            if (!ValidateConfiguration())
+            {
+                return;
+            }
+
+            Connect();
+        }
+
+        private bool ValidateConfiguration()
+        {
             GameObject prefab = Resources.Load<GameObject>(playerPrefab);
-            if (rounds == null || !rounds.HasValidSpawns || maxPlayers < 2 || maxPlayers > rounds.SpawnCapacity || prefab == null ||
-                prefab.GetComponent<Shooter.Players.ShooterPlayer>() == null ||
-                (rounds.UsesCombatHealth && prefab.GetComponent<IRoundCombatHealth>() == null))
+
+            if (ShooterSceneFlow.Active != null || PhotonNetwork.IsConnected)
             {
-                Status = "Configure RoundManager, spawn points and player prefab. Combat mode requires the combat-owned IRoundCombatHealth implementation; use test mode until the combat owner integrates it.";
-                Debug.LogError(Status, this);
-                return;
+                SetError("A network session is already active.");
+
+                return false;
             }
-            if (PhotonNetwork.IsConnected)
+
+            if (rounds == null || !rounds.HasValidSpawns || maxPlayers < 2 || maxPlayers > rounds.SpawnCapacity)
             {
-                Status = "Open the test scene before connecting to Photon.";
-                Debug.LogError(Status, this);
-                return;
+                SetError("Invalid RoundManager configuration.");
+
+                return false;
             }
-            if (PhotonNetwork.PhotonServerSettings == null ||
-                string.IsNullOrWhiteSpace(PhotonNetwork.PhotonServerSettings.AppSettings.AppIdRealtime))
+
+            if (prefab == null || prefab.GetComponent<ShooterPlayer>() == null || prefab.GetComponent<PhotonView>() == null)
             {
-                Status = "Configure AppId PUN in PhotonServerSettings.";
-                Debug.LogError(Status, this);
-                return;
+                SetError("Invalid player prefab.");
+
+                return false;
             }
+
+            if (PhotonNetwork.PhotonServerSettings == null || string.IsNullOrWhiteSpace(PhotonNetwork.PhotonServerSettings.AppSettings.AppIdRealtime))
+            {
+                SetError("Configure the Photon AppId.");
+
+                return false;
+            }
+
+            return true;
+        }
+
+        private void Connect()
+        {
             previousRunInBackground = Application.runInBackground;
+
             Application.runInBackground = true;
+
             PhotonNetwork.AutomaticallySyncScene = false;
-            // PUN 2.55 ConnectUsingSettings overwrites GameVersion from AppSettings.
-            // Copy the existing connection config without modifying the shared asset.
+
             AppSettings settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
+
             settings.AppVersion = gameVersion;
-            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(nickname) ?
-                "Player-" + Random.Range(1000, 10000) : nickname.Trim();
+
+            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(nickname) ? $"Player-{Random.Range(1000, 10000)}" : nickname.Trim();
+
             Status = "Connecting";
+
             ownsConnection = PhotonNetwork.ConnectUsingSettings(settings);
+
             if (!ownsConnection)
             {
                 Application.runInBackground = previousRunInBackground;
-                Status = "Connection request failed";
+
+                SetError("Connection request failed.");
             }
         }
 
         public override void OnConnectedToMaster()
         {
-            if (!ownsConnection || joining || attempted || PhotonNetwork.InRoom) return;
-            RoundManager.SetLocalReady(false);
+            if (!ownsConnection || joining || attempted || PhotonNetwork.InRoom)
+            {
+                return;
+            }
+
+            if (!RoundManager.SetLocalReady(false))
+            {
+                SetError("Could not initialize player properties.");
+
+                return;
+            }
+
+            JoinRoom();
+        }
+
+        private void JoinRoom()
+        {
             attempted = true;
             joining = true;
-            Status = "Joining " + roomName;
-            if (!PhotonNetwork.JoinOrCreateRoom(roomName, new RoomOptions
-                {
-                    MaxPlayers = (byte)maxPlayers, CleanupCacheOnLeave = true,
-                    PlayerTtl = 0, EmptyRoomTtl = 0, BroadcastPropsChangeToAll = true,
-                    CustomRoomProperties = RoundManager.InitialRoomProperties(rounds.UsesCombatHealth)
-                }, TypedLobby.Default))
+
+            Status = $"Joining {roomName}";
+
+            RoomOptions options = new RoomOptions
+            {
+                MaxPlayers = (byte)maxPlayers,
+                CleanupCacheOnLeave = true,
+                PlayerTtl = 0,
+                EmptyRoomTtl = 0,
+                BroadcastPropsChangeToAll = true,
+                CustomRoomProperties = RoundManager.InitialRoomProperties(rounds.UsesCombatHealth)
+            };
+
+            if (!PhotonNetwork.JoinOrCreateRoom(roomName, options, TypedLobby.Default))
             {
                 joining = false;
-                Status = "Join request failed";
+
+                SetError("Join request failed.");
             }
         }
 
         public override void OnJoinedRoom()
         {
-            if (!ownsConnection) return;
+            if (!ownsConnection)
+            {
+                return;
+            }
+
             joining = false;
-            Status = "In room " + PhotonNetwork.CurrentRoom.Name;
-            if (localPlayer != null) return;
+
+            Status = $"In room {PhotonNetwork.CurrentRoom.Name}";
+
+            if (localPlayer != null)
+            {
+                return;
+            }
+
             rounds.ReadState();
+
             if (!rounds.HasState || !RoundManager.SetLocalReady(false))
             {
-                AbortJoin("Room state incompatible or readiness initialization failed.");
+                AbortJoin("Invalid room state.");
+
                 return;
             }
-            if (!rounds.TryGetSpawn(PhotonNetwork.LocalPlayer.ActorNumber, out Pose pose))
+
+            SpawnLocalPlayer();
+        }
+
+        private void SpawnLocalPlayer()
+        {
+            int actor = PhotonNetwork.LocalPlayer.ActorNumber;
+
+            if (!rounds.TryGetSpawn(actor, out Pose pose))
             {
-                AbortJoin("No spawn available");
+                AbortJoin("No spawn available.");
+
                 return;
             }
+
             localPlayer = PhotonNetwork.Instantiate(playerPrefab, pose.position, pose.rotation);
-            if (localPlayer == null || !localPlayer.TryGetComponent<Shooter.Players.ShooterPlayer>(out var player))
+
+            if (localPlayer == null || !localPlayer.TryGetComponent(out ShooterPlayer player))
             {
-                AbortJoin("ShooterPlayer prefab is missing its player component.");
+                AbortJoin("Player initialization failed.");
+
                 return;
             }
+
             StartCoroutine(ConfirmPlayerReady(player));
         }
 
-        private System.Collections.IEnumerator ConfirmPlayerReady(Shooter.Players.ShooterPlayer player)
+        private IEnumerator ConfirmPlayerReady(ShooterPlayer player)
         {
-            // Start runs before the next frame: do not start a round with an unconfigured avatar.
             yield return null;
-            if (!PhotonNetwork.InRoom) yield break;
+
+            if (!PhotonNetwork.InRoom)
+            {
+                yield break;
+            }
+
             if (player == null || !player.IsInitialized || !RoundManager.SetLocalReady(true))
+            {
                 AbortJoin("Player initialization failed.");
+            }
         }
 
         private void AbortJoin(string message)
         {
-            Status = message;
-            Debug.LogError(message, this);
-            PhotonNetwork.LeaveRoom(false);
+            SetError(message);
+
+            if (PhotonNetwork.InRoom)
+            {
+                PhotonNetwork.LeaveRoom(false);
+            }
         }
 
-        private void OnApplicationQuit() => quitting = true;
-
-        private void OnDestroy()
+        private void SetError(string message)
         {
-            if (!ownsConnection) return;
-            Application.runInBackground = previousRunInBackground;
-            if (!quitting && PhotonNetwork.IsConnected) PhotonNetwork.Disconnect();
+            Status = message;
+
+            Debug.LogError(message, this);
         }
 
         public override void OnJoinRoomFailed(short code, string message)
-        { joining = false; Status = message; Debug.LogError(message, this); }
+        {
+            joining = false;
+
+            SetError(message);
+        }
+
         public override void OnCreateRoomFailed(short code, string message)
-        { joining = false; Status = message; Debug.LogError(message, this); }
+        {
+            joining = false;
+
+            SetError(message);
+        }
+
         public override void OnDisconnected(DisconnectCause cause)
-        { joining = false; localPlayer = null; Status = cause.ToString(); }
+        {
+            joining = false;
+            localPlayer = null;
+
+            Status = cause.ToString();
+        }
+
         public override void OnLeftRoom()
-        { joining = false; localPlayer = null; Status = "Left room"; }
+        {
+            joining = false;
+            localPlayer = null;
+
+            Status = "Left room";
+        }
+
+        private void OnApplicationQuit()
+        {
+            quitting = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (!ownsConnection)
+            {
+                return;
+            }
+
+            Application.runInBackground = previousRunInBackground;
+
+            if (!quitting && PhotonNetwork.IsConnected)
+            {
+                PhotonNetwork.Disconnect();
+            }
+        }
     }
 }

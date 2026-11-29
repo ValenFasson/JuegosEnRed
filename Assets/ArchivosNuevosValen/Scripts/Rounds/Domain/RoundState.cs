@@ -7,84 +7,142 @@ using System.Runtime.CompilerServices;
 
 namespace Shooter.Rounds
 {
-    public enum RoundPhase { Waiting, Countdown, Playing, RoundEnded, MatchEnded }
+    public enum RoundPhase
+    {
+        Waiting,
+        Countdown,
+        Playing,
+        RoundEnded,
+        MatchEnded
+    }
 
-    // Pure domain state. No Unity or Photon dependencies.
     internal sealed class RoundState
     {
         public const int TargetScore = 5;
-        public readonly int Revision, Number, Deadline, Winner;
+
+        public readonly int Revision;
+        public readonly int Number;
+        public readonly int Deadline;
+        public readonly int Winner;
+
         public readonly RoundPhase Phase;
-        public readonly int[] Actors, Scores, Alive, Participants;
 
-        public RoundState(int revision, int number, RoundPhase phase, int deadline,
-            int winner, int[] actors, int[] scores, int[] alive, int[] participants)
+        public readonly int[] Actors;
+        public readonly int[] Scores;
+        public readonly int[] Alive;
+        public readonly int[] Participants;
+
+        public static RoundState Initial => new RoundState(0, 0, RoundPhase.Waiting, 0, 0, Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>());
+
+        public RoundState(int revision, int number, RoundPhase phase, int deadline, int winner, int[] actors, int[] scores, int[] alive, int[] participants)
         {
-            Revision = revision; Number = number; Phase = phase; Deadline = deadline;
-            Winner = winner; Actors = actors; Scores = scores; Alive = alive; Participants = participants;
-        }
+            Revision = revision;
+            Number = number;
+            Phase = phase;
+            Deadline = deadline;
+            Winner = winner;
 
-        public static RoundState Initial => new(0, 0, RoundPhase.Waiting, 0, 0,
-            Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>());
+            Actors = actors;
+            Scores = scores;
+            Alive = alive;
+            Participants = participants;
+        }
 
         public int ScoreOf(int actor)
         {
             int index = Array.IndexOf(Actors, actor);
+
             return index < 0 ? 0 : Scores[index];
         }
 
-        public RoundState Advance(int now, int[] connected, int[] reportedDead,
-            int countdownMs, int intermissionMs, bool allPrepared = true)
+        public RoundState Advance(int now, int[] connected, int[] reportedDead, int countdownMs, int intermissionMs, bool allPrepared = true)
         {
-            if (Phase == RoundPhase.MatchEnded) return null;
+            if (Phase == RoundPhase.MatchEnded)
+            {
+                return null;
+            }
+
             connected = connected.Distinct().OrderBy(id => id).ToArray();
-            // Retain scores for actors who reconnect with the same actor number.
+
             int[] actors = Actors.Union(connected).OrderBy(id => id).ToArray();
             int[] scores = actors.Select(ScoreOf).ToArray();
-
-            RoundState Next(RoundPhase phase, int number, int deadline, int winner, int[] alive, int[] participants = null) =>
-                new(Revision + 1, number, phase, deadline, winner, actors, scores, alive, participants ?? Participants);
+            int[] remaining = Alive.Intersect(connected).ToArray();
 
             bool expired = unchecked(now - Deadline) >= 0;
-            int[] remaining = Alive.Intersect(connected).ToArray();
+
+            RoundState Next(RoundPhase phase, int number, int deadline, int winner, int[] alive, int[] participants = null)
+            {
+                return new RoundState(Revision + 1, number, phase, deadline, winner, actors, scores, alive, participants ?? Participants);
+            }
+
             switch (Phase)
             {
                 case RoundPhase.Waiting:
                 case RoundPhase.RoundEnded:
-                    if (Phase == RoundPhase.RoundEnded && !expired) return null;
+
+                    if (Phase == RoundPhase.RoundEnded && !expired)
+                    {
+                        return null;
+                    }
+
                     if (connected.Length >= 2)
-                        return Next(RoundPhase.Countdown, Number + 1,
-                            unchecked(now + countdownMs), 0, connected, connected);
+                    {
+                        return Next(RoundPhase.Countdown, Number + 1, unchecked(now + countdownMs), 0, connected, connected);
+                    }
+
                     if (Phase == RoundPhase.RoundEnded)
+                    {
                         return Next(RoundPhase.Waiting, Number, 0, 0, Array.Empty<int>(), Array.Empty<int>());
+                    }
+
                     return null;
 
                 case RoundPhase.Countdown:
+
                     if (remaining.Length < 2)
+                    {
                         return Next(RoundPhase.Waiting, Number, 0, 0, Array.Empty<int>(), Array.Empty<int>());
+                    }
+
                     if (expired && allPrepared)
+                    {
                         return Next(RoundPhase.Playing, Number, 0, 0, remaining);
-                    // Do not change the spawn roster during the countdown; departures
-                    // are evaluated when entering Playing.
+                    }
+
                     return null;
 
                 case RoundPhase.Playing:
+
                     remaining = remaining.Except(reportedDead).ToArray();
+
                     if (remaining.Length > 1)
-                        return remaining.Length == Alive.Length ? null :
-                            Next(RoundPhase.Playing, Number, 0, 0, remaining);
+                    {
+                        if (remaining.Length == Alive.Length)
+                        {
+                            return null;
+                        }
+
+                        return Next(RoundPhase.Playing, Number, 0, 0, remaining);
+                    }
+
                     int winner = remaining.Length == 1 ? remaining[0] : 0;
+
                     if (winner != 0)
                     {
                         int index = Array.IndexOf(actors, winner);
+
                         scores[index]++;
+
                         if (scores[index] >= TargetScore)
+                        {
                             return Next(RoundPhase.MatchEnded, Number, 0, winner, remaining);
+                        }
                     }
-                    // Zero survivors: draw, no points.
-                    return Next(RoundPhase.RoundEnded, Number,
-                        unchecked(now + intermissionMs), winner, remaining);
+
+                    return Next(RoundPhase.RoundEnded, Number, unchecked(now + intermissionMs), winner, remaining);
+
                 default:
+
                     return null;
             }
         }

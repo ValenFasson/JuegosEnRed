@@ -1,6 +1,7 @@
 using System.Text;
 using Photon.Pun;
 using Photon.Realtime;
+using Shooter.Flow;
 using Shooter.Networking;
 using Shooter.Rounds;
 using TMPro;
@@ -10,40 +11,123 @@ namespace Shooter.UI
 {
     public sealed class RoundHud : MonoBehaviour
     {
+        private const float RefreshInterval = 0.2f;
+
         [SerializeField] private RoundManager rounds;
         [SerializeField] private ShooterSession session;
         [SerializeField] private TMP_Text status;
+
+        private readonly StringBuilder text = new StringBuilder();
+
         private float nextRefresh;
 
         private void Start()
-        { if (status != null) status.richText = false; }
+        {
+            if (status != null)
+            {
+                status.richText = false;
+            }
+        }
 
         private void Update()
         {
-            if (status == null || rounds == null || Time.unscaledTime < nextRefresh) return;
-            nextRefresh = Time.unscaledTime + 0.2f;
+            if (status == null || rounds == null || Time.unscaledTime < nextRefresh)
+            {
+                return;
+            }
+
+            nextRefresh = Time.unscaledTime + RefreshInterval;
+
+            RefreshStatus();
+        }
+
+        private void RefreshStatus()
+        {
             if (!PhotonNetwork.InRoom || !rounds.HasState)
-            { status.text = session != null ? session.Status : "Waiting"; return; }
-            var text = new StringBuilder();
+            {
+                status.text = GetConnectionStatus();
+
+                return;
+            }
+
+            text.Clear();
+
             text.Append("Round ").Append(rounds.RoundNumber).Append(" | ").Append(rounds.Phase);
-            if (rounds.Phase == RoundPhase.Countdown || rounds.Phase == RoundPhase.RoundEnded)
-                text.Append(" | ").Append(Mathf.CeilToInt(rounds.SecondsRemaining)).Append('s');
-            if (rounds.Phase == RoundPhase.Countdown && rounds.SecondsRemaining <= 0f)
-                text.Append(rounds.UsesCombatHealth ? "\nWaiting for spawn / combat reset" : "\nWaiting for spawn");
+
+            AppendTimer();
+
             text.Append("\nAlive: ").Append(rounds.AliveCount);
-            if (rounds.Phase == RoundPhase.RoundEnded || rounds.Phase == RoundPhase.MatchEnded)
-                text.Append("\nWinner: ").Append(rounds.WinnerActor == 0 ? "Draw" : NameOf(rounds.WinnerActor));
-            foreach (Player player in PhotonNetwork.PlayerList)
-                text.Append('\n').Append(NameOf(player.ActorNumber)).Append(": ")
-                    .Append(rounds.ScoreOf(player.ActorNumber)).Append(" / 5");
+
+            AppendWinner();
+            AppendScores();
+
             status.text = text.ToString();
         }
 
-        private static string NameOf(int actor)
+        private void AppendTimer()
         {
-            Player player = PhotonNetwork.CurrentRoom.GetPlayer(actor);
-            return player != null && !string.IsNullOrWhiteSpace(player.NickName) ?
-                player.NickName : $"Player {actor}";
+            RoundPhase phase = rounds.Phase;
+
+            if (phase != RoundPhase.Countdown && phase != RoundPhase.RoundEnded)
+            {
+                return;
+            }
+
+            text.Append(" | ").Append(Mathf.CeilToInt(rounds.SecondsRemaining)).Append('s');
+
+            if (phase == RoundPhase.Countdown && rounds.SecondsRemaining <= 0f)
+            {
+                text.Append("\nWaiting for players");
+            }
+        }
+
+        private void AppendWinner()
+        {
+            RoundPhase phase = rounds.Phase;
+
+            if (phase != RoundPhase.RoundEnded && phase != RoundPhase.MatchEnded)
+            {
+                return;
+            }
+
+            string winner = rounds.WinnerActor == 0 ? "Draw" : GetPlayerName(rounds.WinnerActor);
+
+            text.Append("\nWinner: ").Append(winner);
+        }
+
+        private void AppendScores()
+        {
+            foreach (Player player in PhotonNetwork.PlayerList)
+            {
+                text.Append('\n').Append(GetPlayerName(player.ActorNumber)).Append(": ").Append(rounds.ScoreOf(player.ActorNumber)).Append(" / ").Append(RoundManager.TargetScore);
+            }
+        }
+
+        private string GetConnectionStatus()
+        {
+            if (session != null)
+            {
+                return session.Status;
+            }
+
+            if (ShooterSceneFlow.Active != null)
+            {
+                return ShooterSceneFlow.Active.Status;
+            }
+
+            return "Waiting";
+        }
+
+        private static string GetPlayerName(int actor)
+        {
+            Player player = PhotonNetwork.CurrentRoom?.GetPlayer(actor);
+
+            if (player == null || string.IsNullOrWhiteSpace(player.NickName))
+            {
+                return $"Player {actor}";
+            }
+
+            return player.NickName;
         }
     }
 }
