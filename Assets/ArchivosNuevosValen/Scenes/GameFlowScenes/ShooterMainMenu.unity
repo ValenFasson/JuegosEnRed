@@ -489,13 +489,15 @@ MonoBehaviour:
   lobbySceneAsset: {fileID: 102900000, guid: bf7e347a9f0198b49900fa935a763732, type: 3}
   mapSceneAssets:
   - {fileID: 102900000, guid: f1656afb929c91545bdb366bf3eb1203, type: 3}
+  - {fileID: 102900000, guid: 164d6c96feeafe245bf771b429a2eb0b, type: 3}
   mapSelector: {fileID: 0}
   mainMenuScene: ShooterMainMenu
   lobbyScene: ShooterLobby
   mapScenes:
   - FPS1
+  - FPS2
   roomName: Shootergame
-  gameVersion: shooter-flow-5
+  gameVersion: shooter-flow-6
   maxPlayers: 8
   nickname: 
   useCombatHealth: 0

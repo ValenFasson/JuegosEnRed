@@ -78,6 +78,8 @@ namespace Shooter.Rounds
 
         public float SecondsRemaining => GetRemainingSeconds();
 
+        public float CountdownDuration => Mathf.Max(1, countdownSeconds);
+
         private void Awake()
         {
             if (Active != null && Active != this)

@@ -472,7 +472,7 @@ namespace Shooter.Flow
 
             if (flow.IsLobbyActive)
             {
-                status.text += $"\nPing: {PhotonNetwork.GetPing()} ms";
+                status.text += $"\nPing: {PhotonNetwork.GetPing()} ms\nVoice: {PlayerProximityVoice.LocalStatus}";
                 foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
                 {
                     if (!player.IsInactive)
