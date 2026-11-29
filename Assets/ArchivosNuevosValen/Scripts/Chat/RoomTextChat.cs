@@ -26,6 +26,7 @@ namespace Shooter.Chat
         [SerializeField] private TMP_Text history;
         [SerializeField] private ScrollRect historyScroll;
         [SerializeField] private GameObject chatPanel;
+        [SerializeField, Min(1f)] private float messageVisibilitySeconds = 5f;
 
         private static readonly List<Message> messages = new List<Message>();
         private static readonly Dictionary<int, int> lastSequence = new Dictionary<int, int>();
@@ -35,6 +36,7 @@ namespace Shooter.Chat
         private static float nextSend;
         private static Room sessionRoom;
         private bool editing;
+        private float visibleUntil;
 
         public static bool IsEditing { get; private set; }
 
@@ -143,25 +145,55 @@ namespace Shooter.Chat
 
         private void Update()
         {
-            if (!PhotonNetwork.InRoom || input == null || Keyboard.current == null)
+            if (!PhotonNetwork.InRoom)
             {
                 return;
             }
 
-            if (editing && (Shooter.Flow.SceneLoadingOverlay.IsVisible || Shooter.Flow.ShooterSceneFlow.Active != null && Shooter.Flow.ShooterSceneFlow.Active.IsBusy))
+            bool blocked = Shooter.Flow.SceneLoadingOverlay.IsVisible || Shooter.Flow.ShooterFlowHud.IsLeaveOpen || (Shooter.Flow.ShooterSceneFlow.Active != null && Shooter.Flow.ShooterSceneFlow.Active.IsBusy);
+
+            if (blocked)
             {
-                CloseInput();
+                if (editing)
+                {
+                    CloseInput();
+                }
+
+                SetHistoryVisible(false);
 
                 return;
             }
 
-            if (!editing && !Keyboard.current.escapeKey.wasPressedThisFrame && Keyboard.current.tKey.wasPressedThisFrame && !Shooter.Flow.SceneLoadingOverlay.IsVisible && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen)
+            if (Keyboard.current != null && input != null)
             {
-                OpenInput();
+                if (editing && Keyboard.current.escapeKey.wasPressedThisFrame)
+                {
+                    CloseInput();
+                }
+                else if (!editing && !Keyboard.current.escapeKey.wasPressedThisFrame && Keyboard.current.tKey.wasPressedThisFrame)
+                {
+                    OpenInput();
+                }
             }
-            else if (editing && Keyboard.current.escapeKey.wasPressedThisFrame)
+
+            if (!editing)
             {
-                CloseInput();
+                SetHistoryVisible(Time.unscaledTime < visibleUntil);
+            }
+        }
+
+        private void SetHistoryVisible(bool visible)
+        {
+            if (chatPanel == null || chatPanel.activeSelf == visible)
+            {
+                return;
+            }
+
+            chatPanel.SetActive(visible);
+
+            if (visible)
+            {
+                Refresh();
             }
         }
 
@@ -176,10 +208,7 @@ namespace Shooter.Chat
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
-            if (chatPanel != null)
-            {
-                chatPanel.SetActive(true);
-            }
+            SetHistoryVisible(true);
 
             input.gameObject.SetActive(true);
 
@@ -210,10 +239,7 @@ namespace Shooter.Chat
                 input.gameObject.SetActive(false);
             }
 
-            if (chatPanel != null)
-            {
-                chatPanel.SetActive(false);
-            }
+            SetHistoryVisible(Time.unscaledTime < visibleUntil);
 
             bool restoreCursor = PhotonNetwork.InRoom && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen && !Shooter.Flow.SceneLoadingOverlay.IsVisible;
 
@@ -318,6 +344,11 @@ namespace Shooter.Chat
                 messages.RemoveAt(0);
             }
 
+            if (actor != PhotonNetwork.LocalPlayer.ActorNumber)
+            {
+                visibleUntil = Time.unscaledTime + messageVisibilitySeconds;
+            }
+
             Refresh();
         }
 
@@ -356,12 +387,14 @@ namespace Shooter.Chat
         {
             ClearSession();
 
+            visibleUntil = 0f;
+
             if (editing)
             {
                 CloseInput();
             }
 
-            Refresh();
+            SetHistoryVisible(false);
         }
 
         internal static void ClearSession()
@@ -376,7 +409,7 @@ namespace Shooter.Chat
 
         private void Refresh()
         {
-            if (history == null || !editing)
+            if (history == null || (chatPanel != null && !chatPanel.activeInHierarchy))
             {
                 return;
             }

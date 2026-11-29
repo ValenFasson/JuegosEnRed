@@ -87,6 +87,11 @@ namespace Shooter.UI
             text.Append("\nConnected: ").Append(connected);
             text.Append("\nPing: ").Append(PhotonNetwork.GetPing()).Append(" ms");
 
+            if (flow != null)
+            {
+                text.Append("\nVoice: ").Append(Shooter.Chat.PlayerProximityVoice.LocalStatus);
+            }
+
             AppendWinner();
             AppendScores();
 

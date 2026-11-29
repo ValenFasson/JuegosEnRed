@@ -93,6 +93,11 @@ namespace Shooter.Flow
         private float nextTick;
         private SceneLoadingOverlay loadingOverlay;
         private int displayedMatch = int.MinValue;
+        private int checkedMatch = int.MinValue;
+        private float localLoadDeadline;
+        private float sceneSyncRetryAt;
+        private string expectedScene;
+        private string checkedScene;
         private int priorFrameRate;
         private AudioListener fallbackListener;
         private AudioListener localListener;
@@ -320,9 +325,12 @@ namespace Shooter.Flow
 
             if (state.Phase == MatchFlowPhase.Abort)
             {
-                Status = "Match interrupted.";
+                if (!Status.StartsWith("Invalid map") && !Status.Contains("timed out") && !Status.Contains("was not loaded"))
+                {
+                    Status = "Match interrupted.";
+                }
 
-                LeaveToMenu();
+                BeginLeaving(false, Status);
 
                 return;
             }
@@ -334,10 +342,36 @@ namespace Shooter.Flow
 
             bool inTargetScene = SceneManager.GetActiveScene().name == state.Scene;
 
+            if (expectedScene != state.Scene)
+            {
+                expectedScene = state.Scene;
+
+                sceneSyncRetryAt = Time.realtimeSinceStartup + 2f;
+            }
+
+            if (!ValidateLocalMap(state, inTargetScene))
+            {
+                return;
+            }
+
             UpdateLocalState(state, inTargetScene);
 
             if (!PhotonNetwork.IsMasterClient)
             {
+                if (!inTargetScene && Time.realtimeSinceStartup >= sceneSyncRetryAt)
+                {
+                    sceneSyncRetryAt = Time.realtimeSinceStartup + 5f;
+
+                    if (!CanLoad(state.Scene))
+                    {
+                        FailMapLoad($"Invalid map {state.Scene}: scene missing from Build Profiles.");
+
+                        return;
+                    }
+
+                    PhotonNetwork.LoadLevel(state.Scene);
+                }
+
                 return;
             }
 
@@ -452,6 +486,9 @@ namespace Shooter.Flow
             Status = rejoining ? "Reconectando..." : "Connecting";
 
             displayedMatch = int.MinValue;
+            checkedMatch = int.MinValue;
+            checkedScene = null;
+            expectedScene = null;
 
             loadingOverlay.SetVisible(true);
 
@@ -666,6 +703,77 @@ namespace Shooter.Flow
             return state.Scene == lobbyScene || mapScenes.Contains(state.Scene);
         }
 
+        private bool ValidateLocalMap(Snapshot state, bool inTargetScene)
+        {
+            bool needsMap = state.Phase == MatchFlowPhase.LoadingMap || state.Phase == MatchFlowPhase.InMatch || state.Phase == MatchFlowPhase.Reconnecting;
+
+            if (!needsMap)
+            {
+                checkedMatch = int.MinValue;
+                checkedScene = null;
+
+                return true;
+            }
+
+            if (checkedMatch != state.MatchIndex || checkedScene != state.Scene)
+            {
+                checkedMatch = state.MatchIndex;
+                checkedScene = state.Scene;
+
+                localLoadDeadline = Time.realtimeSinceStartup + loadTimeoutSeconds;
+            }
+
+            if (!inTargetScene)
+            {
+                if (Time.realtimeSinceStartup >= localLoadDeadline)
+                {
+                    FailMapLoad($"Scene {state.Scene} was not loaded in time.");
+
+                    return false;
+                }
+
+                return true;
+            }
+
+            RoundManager rounds = RoundManager.Active;
+
+            if (rounds == null || !rounds.isActiveAndEnabled || !rounds.TryGetComponent(out ShooterMatchSpawner spawner) || !spawner.isActiveAndEnabled || !rounds.HasValidSpawns || rounds.SpawnCapacity < MaxPlayers || rounds.UsesCombatHealth != UsesCombatHealth)
+            {
+                FailMapLoad($"Invalid map {state.Scene}: RoundManager, ShooterMatchSpawner, spawn capacity or combat mode.");
+
+                return false;
+            }
+
+            bool localReady = rounds.HasState && HasAck(PhotonNetwork.LocalPlayer, MapReadyKey, state.MatchIndex) && RoundManager.IsReady(PhotonNetwork.LocalPlayer);
+
+            if (!localReady && Time.realtimeSinceStartup >= localLoadDeadline)
+            {
+                FailMapLoad($"Player initialization timed out in {state.Scene}.");
+
+                return false;
+            }
+
+            return true;
+        }
+
+        internal void FailMapLoad(string message)
+        {
+            ClearReconnect();
+
+            if (PhotonNetwork.IsMasterClient && TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.LoadingMap)
+            {
+                Debug.LogError(message, this);
+
+                Status = message;
+
+                Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
+
+                return;
+            }
+
+            ReturnAfterFailure(message);
+        }
+
         private void UpdateLocalState(Snapshot state, bool inTargetScene)
         {
             if (!inTargetScene)
@@ -719,6 +827,18 @@ namespace Shooter.Flow
                 }
 
                 displayedMatch = state.MatchIndex;
+            }
+
+            if (state.Phase == MatchFlowPhase.InMatch && RoundManager.Active != null)
+            {
+                RoundManager rounds = RoundManager.Active;
+
+                if (rounds.RoundNumber == 1 && rounds.Phase == RoundPhase.Countdown && rounds.IsParticipant(PhotonNetwork.LocalPlayer.ActorNumber))
+                {
+                    loadingOverlay.SetFade(rounds.SecondsRemaining / rounds.CountdownDuration);
+
+                    return;
+                }
             }
 
             loadingOverlay.SetVisible(false);
@@ -878,6 +998,12 @@ namespace Shooter.Flow
 
             if (Expired(state))
             {
+                string pending = string.Join(", ", players.Where(player => !HasAck(player, MapReadyKey, state.MatchIndex) || !RoundManager.IsReady(player)).Select(player => player.ActorNumber.ToString()));
+
+                Debug.LogError($"Map {state.Scene} initialization timed out. Pending actors: {pending}", this);
+
+                Status = $"Map {state.Scene} initialization timed out.";
+
                 Commit(state, MatchFlowPhase.Abort, state.MatchIndex, state.Scene, 0);
             }
         }
@@ -1323,6 +1449,9 @@ namespace Shooter.Flow
             Shooter.Chat.RoomTextChat.ClearSession();
 
             displayedMatch = int.MinValue;
+            checkedMatch = int.MinValue;
+            checkedScene = null;
+            expectedScene = null;
 
             busy = false;
             wantsMenu = false;

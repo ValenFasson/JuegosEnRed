@@ -25,6 +25,7 @@ namespace Shooter.Flow
         private bool failed;
 
         private float nextTick;
+        private float initializationDeadline;
 
         private void Awake()
         {
@@ -77,6 +78,11 @@ namespace Shooter.Flow
 
             if (localAvatar == null || !localAvatar.IsInitialized)
             {
+                if (Time.realtimeSinceStartup >= initializationDeadline)
+                {
+                    Abort(flow, "Player initialization timed out.");
+                }
+
                 return;
             }
 
@@ -170,6 +176,7 @@ namespace Shooter.Flow
             }
 
             spawnedMatch = flow.MatchIndex;
+            initializationDeadline = Time.realtimeSinceStartup + 10f;
         }
 
         private bool ValidateConfiguration(ShooterSceneFlow flow)
@@ -249,7 +256,7 @@ namespace Shooter.Flow
 
             Debug.LogError(message, this);
 
-            flow.LeaveToMenu();
+            flow.FailMapLoad(message);
         }
     }
 }

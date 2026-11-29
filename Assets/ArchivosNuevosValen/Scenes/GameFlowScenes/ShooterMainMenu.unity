@@ -495,8 +495,9 @@ MonoBehaviour:
   lobbyScene: ShooterLobby
   mapScenes:
   - FPS1
+  - FPS2
   roomName: Shootergame
-  gameVersion: shooter-flow-5
+  gameVersion: shooter-flow-6
   maxPlayers: 8
   nickname: 
   useCombatHealth: 0
