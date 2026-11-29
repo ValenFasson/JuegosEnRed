@@ -255,8 +255,8 @@ namespace Shooter.Rounds.Tests
 
             RoundState after = before.Advance(6000, Three, None, Countdown, Intermission, true, names);
 
-            Assert.That(after.Actors, Does.Contain(3));
-            Assert.That(after.Participants, Does.Not.Contain(3));
+            CollectionAssert.Contains(after.Actors, 3);
+            CollectionAssert.DoesNotContain(after.Participants, 3);
             Assert.That(after.Statistics.Names[2], Is.EqualTo("Three"));
         }
 
