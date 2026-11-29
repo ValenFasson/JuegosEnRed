@@ -6,8 +6,17 @@ EditorBuildSettings:
   serializedVersion: 2
   m_Scenes:
   - enabled: 1
-    path: Assets/Scenes/TankGame.unity
-    guid: 79bc63ce7d2c9e847b917968ee328c9c
+    path: Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/ShooterMainMenu.unity
+    guid: e7b719b15b48d8f42a6d437679969911
+  - enabled: 1
+    path: Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/ShooterLobby.unity
+    guid: bf7e347a9f0198b49900fa935a763732
+  - enabled: 1
+    path: Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/FPS1.unity
+    guid: f1656afb929c91545bdb366bf3eb1203
+  - enabled: 1
+    path: Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/FPS2.unity
+    guid: 164d6c96feeafe245bf771b429a2eb0b
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
   m_UseUCBPForAssetBundles: 0

@@ -1,0 +1,307 @@
+
+using System.Collections;
+using Photon.Pun;
+using Photon.Realtime;
+using Shooter.Flow;
+using Shooter.Players;
+using Shooter.Rounds;
+using UnityEngine;
+
+namespace Shooter.Networking
+{
+    [DisallowMultipleComponent]
+    public sealed class ShooterSession : MonoBehaviourPunCallbacks
+    {
+        [SerializeField] private RoundManager rounds;
+        [SerializeField] private string roomName = "Valen-ShooterTest-v4";
+        [SerializeField] private string gameVersion = "shooter-dev-4";
+        [SerializeField] private int maxPlayers = 4;
+        [SerializeField] private string nickname;
+        [SerializeField] private string playerPrefab = "TestPlayerValen";
+
+        private bool joining;
+        private bool attempted;
+        private bool ownsConnection;
+        private bool quitting;
+        private bool previousRunInBackground;
+
+        private GameObject localPlayer;
+        private SceneLoadingOverlay loadingOverlay;
+
+        public string Status { get; private set; } = "Waiting";
+
+        private void OnValidate()
+        {
+            maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
+        }
+
+        private void Start()
+        {
+            if (ShooterSceneFlow.Active != null)
+            {
+                enabled = false;
+
+                return;
+            }
+
+            loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
+
+            maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
+
+            if (!ValidateConfiguration())
+            {
+                return;
+            }
+
+            loadingOverlay.SetVisible(true);
+
+            Connect();
+        }
+
+        private bool ValidateConfiguration()
+        {
+            GameObject prefab = Resources.Load<GameObject>(playerPrefab);
+
+            if (ShooterSceneFlow.Active != null || PhotonNetwork.IsConnected)
+            {
+                SetError("A network session is already active.");
+
+                return false;
+            }
+
+            if (rounds == null || !rounds.HasValidSpawns || maxPlayers > rounds.SpawnCapacity)
+            {
+                SetError("Invalid RoundManager configuration.");
+
+                return false;
+            }
+
+            if (prefab == null || prefab.GetComponent<ShooterPlayer>() == null || prefab.GetComponent<PhotonView>() == null)
+            {
+                SetError("Invalid player prefab.");
+
+                return false;
+            }
+
+            if (PhotonNetwork.PhotonServerSettings == null || string.IsNullOrWhiteSpace(PhotonNetwork.PhotonServerSettings.AppSettings.AppIdRealtime))
+            {
+                SetError("Configure the Photon AppId.");
+
+                return false;
+            }
+
+            return true;
+        }
+
+        private void Connect()
+        {
+            previousRunInBackground = Application.runInBackground;
+
+            Application.runInBackground = true;
+
+            PhotonNetwork.AutomaticallySyncScene = false;
+
+            AppSettings settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
+
+            settings.AppVersion = gameVersion;
+
+            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(nickname) ? $"Player-{Random.Range(1000, 10000)}" : nickname.Trim();
+
+            Status = "Connecting";
+
+            ownsConnection = PhotonNetwork.ConnectUsingSettings(settings);
+
+            if (!ownsConnection)
+            {
+                Application.runInBackground = previousRunInBackground;
+
+                SetError("Connection request failed.");
+            }
+        }
+
+        public override void OnConnectedToMaster()
+        {
+            if (!ownsConnection || joining || attempted || PhotonNetwork.InRoom)
+            {
+                return;
+            }
+
+            if (!RoundManager.SetLocalReady(false))
+            {
+                SetError("Could not initialize player properties.");
+
+                return;
+            }
+
+            JoinRoom();
+        }
+
+        private void JoinRoom()
+        {
+            attempted = true;
+            joining = true;
+
+            Status = $"Joining {roomName}";
+
+            RoomOptions options = new RoomOptions
+            {
+                MaxPlayers = (byte)maxPlayers,
+                CleanupCacheOnLeave = true,
+                PlayerTtl = 0,
+                EmptyRoomTtl = 0,
+                BroadcastPropsChangeToAll = true,
+                CustomRoomProperties = RoundManager.InitialRoomProperties(rounds.UsesCombatHealth)
+            };
+
+            if (!PhotonNetwork.JoinOrCreateRoom(roomName, options, TypedLobby.Default))
+            {
+                joining = false;
+
+                SetError("Join request failed.");
+            }
+        }
+
+        public override void OnJoinedRoom()
+        {
+            if (!ownsConnection)
+            {
+                return;
+            }
+
+            joining = false;
+
+            Status = $"In room {PhotonNetwork.CurrentRoom.Name}";
+
+            if (localPlayer != null)
+            {
+                return;
+            }
+
+            rounds.ReadState();
+
+            if (!rounds.HasState || !RoundManager.SetLocalReady(false))
+            {
+                AbortJoin("Invalid room state.");
+
+                return;
+            }
+
+            SpawnLocalPlayer();
+        }
+
+        private void SpawnLocalPlayer()
+        {
+            int actor = PhotonNetwork.LocalPlayer.ActorNumber;
+
+            if (!rounds.TryGetSpawn(actor, out Pose pose))
+            {
+                AbortJoin("No spawn available.");
+
+                return;
+            }
+
+            localPlayer = PhotonNetwork.Instantiate(playerPrefab, pose.position, pose.rotation);
+
+            if (localPlayer == null || !localPlayer.TryGetComponent(out ShooterPlayer player))
+            {
+                AbortJoin("Player initialization failed.");
+
+                return;
+            }
+
+            StartCoroutine(ConfirmPlayerReady(player));
+        }
+
+        private IEnumerator ConfirmPlayerReady(ShooterPlayer player)
+        {
+            yield return null;
+
+            if (!PhotonNetwork.InRoom)
+            {
+                yield break;
+            }
+
+            if (player == null || !player.IsInitialized || !RoundManager.SetLocalReady(true))
+            {
+                AbortJoin("Player initialization failed.");
+
+                yield break;
+            }
+
+            loadingOverlay.SetVisible(false);
+        }
+
+        private void AbortJoin(string message)
+        {
+            SetError(message);
+
+            if (PhotonNetwork.InRoom)
+            {
+                PhotonNetwork.LeaveRoom(false);
+            }
+        }
+
+        private void SetError(string message)
+        {
+            loadingOverlay?.SetVisible(false);
+
+            Status = message;
+
+            Debug.LogError(message, this);
+        }
+
+        public override void OnJoinRoomFailed(short code, string message)
+        {
+            joining = false;
+
+            SetError(message);
+        }
+
+        public override void OnCreateRoomFailed(short code, string message)
+        {
+            joining = false;
+
+            SetError(message);
+        }
+
+        public override void OnDisconnected(DisconnectCause cause)
+        {
+            loadingOverlay?.SetVisible(false);
+
+            joining = false;
+            localPlayer = null;
+
+            Status = cause.ToString();
+        }
+
+        public override void OnLeftRoom()
+        {
+            loadingOverlay?.SetVisible(false);
+
+            joining = false;
+            localPlayer = null;
+
+            Status = "Left room";
+        }
+
+        private void OnApplicationQuit()
+        {
+            quitting = true;
+        }
+
+        private void OnDestroy()
+        {
+            if (!ownsConnection)
+            {
+                return;
+            }
+
+            Application.runInBackground = previousRunInBackground;
+
+            if (!quitting && PhotonNetwork.IsConnected)
+            {
+                PhotonNetwork.Disconnect();
+            }
+        }
+    }
+}
