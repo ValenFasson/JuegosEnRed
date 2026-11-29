@@ -1,0 +1,6 @@
+{
+  "name": "Shooter.Rounds.Domain",
+  "rootNamespace": "Shooter.Rounds",
+  "autoReferenced": true,
+  "noEngineReferences": true
+}

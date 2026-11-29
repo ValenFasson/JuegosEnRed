@@ -11,12 +11,13 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 9f3758f8f58fdef43803eb9be1df0608, type: 3}
   m_Name: PhotonServerSettings
-  m_EditorClassIdentifier: PhotonUnityNetworking::Photon.Pun.ServerSettings
+  m_EditorClassIdentifier: 
   AppSettings:
     AppIdRealtime: 2a4cd1e1-8773-4b78-9b68-c66800079a3d
     AppIdFusion: 
     AppIdChat: 
-    AppIdVoice: 
+    AppIdVoice: 9028150a-5bb8-4a09-9de7-a04ff22f2494
+    AppIdVideo: 
     AppVersion: 
     UseNameServer: 1
     FixedRegion: 
@@ -34,20 +35,18 @@ MonoBehaviour:
   RunInBackground: 1
   StartInOfflineMode: 0
   RpcList:
+  - CantHearYou
+  - ChangeColour
+  - HeresWhy
   - ClickRpc
   - DestroyRpc
   - DestroySpaceship
   - Fire
-  - RespawnSpaceship
-  - RpcTakeDamage
-  - RpcRequestShoot
-  - RpcRequestActivateButton
-  - RpcEliminate
-  - RpcSetScale
-  - RpcSetVariant
-  - RpcSetVisual
   - RequestAnswerRpc
   - RequestBuzzRpc
+  - RespawnSpaceship
+  - RpcEliminate
+  - RpcRequestActivateButton
   - RpcRequestReload
   - RpcRequestShot
   - RpcSetHealth
@@ -56,6 +55,7 @@ MonoBehaviour:
   - RpcRequestDrop
   - RpcRequestPickup
   - RpcSetWeapon
+  - RpcSetVisual
   DisableAutoOpenWizard: 1
-  ShowSettings: 0
+  ShowSettings: 1
   DevRegionSetOnce: 0
