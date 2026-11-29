@@ -20,6 +20,7 @@ namespace Shooter.Flow
 
         private int spawnedMatch = -2;
         private int cleanedMatch = -2;
+        private bool clearedRejoinObjects;
 
         private bool failed;
 
@@ -45,6 +46,10 @@ namespace Shooter.Flow
             {
                 case MatchFlowPhase.LoadingMap:
                     PrepareMatch(flow);
+                    break;
+
+                case MatchFlowPhase.Reconnecting:
+                    PrepareReconnect(flow);
                     break;
 
                 case MatchFlowPhase.Cleanup:
@@ -77,7 +82,49 @@ namespace Shooter.Flow
             ConfirmPlayerReady(match);
         }
 
-        private void SpawnPlayer(ShooterSceneFlow flow)
+        private void PrepareReconnect(ShooterSceneFlow flow)
+        {
+            if (spawnedMatch != flow.MatchIndex)
+            {
+                if (!clearedRejoinObjects)
+                {
+                    PhotonNetwork.DestroyPlayerObjects(PhotonNetwork.LocalPlayer.ActorNumber);
+
+                    clearedRejoinObjects = true;
+
+                    return;
+                }
+
+                SpawnPlayer(flow, true);
+
+                return;
+            }
+
+            if (localAvatar == null || !localAvatar.IsInitialized)
+            {
+                return;
+            }
+
+            if (!RoundManager.IsReady(PhotonNetwork.LocalPlayer))
+            {
+                RoundManager.SetLocalReady(true);
+
+                return;
+            }
+
+            if (ShooterSceneFlow.HasAck(PhotonNetwork.LocalPlayer, ShooterSceneFlow.ReconnectReadyKey, flow.Revision) && !ShooterSceneFlow.IsRejoinPending(PhotonNetwork.LocalPlayer))
+            {
+                return;
+            }
+
+            PhotonNetwork.LocalPlayer.SetCustomProperties(new ExitGames.Client.Photon.Hashtable
+            {
+                { ShooterSceneFlow.ReconnectReadyKey, flow.Revision },
+                { ShooterSceneFlow.RejoinPendingKey, false }
+            });
+        }
+
+        private void SpawnPlayer(ShooterSceneFlow flow, bool rejoining = false)
         {
             if (!ValidateConfiguration(flow))
             {
@@ -93,7 +140,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (!RoundManager.SetLocalReady(false))
+            if (!rejoining && !RoundManager.SetLocalReady(false))
             {
                 return;
             }

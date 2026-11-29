@@ -13635,7 +13635,7 @@ MonoBehaviour:
   status: {fileID: 0}
   joinButton: {fileID: 0}
   leaveButton: {fileID: 810000000032}
-  toggleLeaveWithSpace: 1
+  toggleLeaveWithEscape: 1
   pausePanel: {fileID: 810000000001}
   leavePanel: {fileID: 810000000005}
   areYouSurePanel: {fileID: 810000000017}

@@ -2083,7 +2083,7 @@ MonoBehaviour:
   status: {fileID: 681162318}
   joinButton: {fileID: 0}
   leaveButton: {fileID: 1592568947}
-  toggleLeaveWithSpace: 1
+  toggleLeaveWithEscape: 1
   pausePanel: {fileID: 287371617}
   leavePanel: {fileID: 1225742048}
   areYouSurePanel: {fileID: 1916527764}

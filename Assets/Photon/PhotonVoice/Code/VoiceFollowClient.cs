@@ -243,7 +243,7 @@ namespace Photon.Voice
                 if (!LeaderInRoom || LeaderOfflineMode)
                 {
                     // voice client always disconnects for Leader's offline mode
-                    if (this.Client.IsConnected && this.Client.State != ClientState.Disconnecting)
+                    if (this.Client.InRoom && this.Client.Server == ServerConnection.GameServer)
                     {
                         // this.Client.Disconnect();
                         // Remove the player from the room to avoid an error when reconnecting without rejoining with the same UserId

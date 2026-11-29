@@ -25,7 +25,8 @@ namespace Shooter.Flow
         Results,
         Cleanup,
         Abort,
-        LobbyCleanup
+        LobbyCleanup,
+        Reconnecting
     }
 
     public interface IMatchMapSelector
@@ -43,6 +44,12 @@ namespace Shooter.Flow
 
         internal const string MapReadyKey = "sf.mapReady";
         internal const string CleanupReadyKey = "sf.cleanReady";
+        internal const string ReconnectReadyKey = "sf.reconnectReady";
+        internal const string RejoinPendingKey = "sf.rejoinPending";
+
+        private const string RoomTokenKey = "sf.roomToken";
+        private const int ReconnectSeconds = 90;
+        private const int ReservationMilliseconds = 120000;
 
         private const int MinimumPlayers = 2;
         private const int MaximumPlayers = 16;
@@ -82,6 +89,19 @@ namespace Shooter.Flow
         private float nextTick;
         private SceneLoadingOverlay loadingOverlay;
         private int displayedMatch = int.MinValue;
+        private int priorFrameRate;
+
+        private string userId;
+        private string reconnectRoom;
+        private string reconnectRegion;
+        private string reconnectToken;
+        private int reconnectMatch = -1;
+        private float reconnectUntil;
+        private bool rejoining;
+
+        public string Nickname => nickname;
+
+        public bool CanReconnect => !busy && !PhotonNetwork.InRoom && !string.IsNullOrEmpty(reconnectRoom) && Time.realtimeSinceStartup < reconnectUntil;
 
         public static ShooterSceneFlow Active { get; private set; }
 
@@ -104,7 +124,17 @@ namespace Shooter.Flow
 
         public bool MatchAborted => TryRead(out Snapshot state) && state.Aborted;
 
-        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene;
+        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene && !HasReconnectPending();
+
+        internal static bool IsRejoinPending(Player player)
+        {
+            return player.CustomProperties.TryGetValue(RejoinPendingKey, out object value) && value is bool pending && pending;
+        }
+
+        private static bool HasReconnectPending()
+        {
+            return PhotonNetwork.InRoom && PhotonNetwork.PlayerList.Any(player => player.IsInactive || IsRejoinPending(player));
+        }
 
         public float SecondsRemaining => GetRemainingSeconds();
 
@@ -183,11 +213,18 @@ namespace Shooter.Flow
             priorRunInBackground = Application.runInBackground;
 
             Application.runInBackground = true;
+
+            priorFrameRate = Application.targetFrameRate;
+            Application.targetFrameRate = 60;
+
+            userId = Guid.NewGuid().ToString("N");
         }
 
         private void Update()
         {
             RefreshLoadingOverlay();
+
+            RememberMatch();
 
             if (!CanUpdate())
             {
@@ -238,6 +275,11 @@ namespace Shooter.Flow
 
         public void ConnectAndJoin()
         {
+            ConnectAndJoin(nickname);
+        }
+
+        public void ConnectAndJoin(string playerName)
+        {
             if (Active != this || busy || PhotonNetwork.InRoom)
             {
                 return;
@@ -262,6 +304,33 @@ namespace Shooter.Flow
                 return;
             }
 
+            string value = playerName?.Trim();
+
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 24 || value.Any(char.IsControl))
+            {
+                SetError("Ingresá un nombre de hasta 24 caracteres.");
+
+                return;
+            }
+
+            nickname = value;
+
+            ClearReconnect();
+
+            rejoining = false;
+
+            Connect();
+        }
+
+        public void ReconnectToMatch()
+        {
+            if (!CanReconnect || Active != this || PhotonNetwork.IsConnected || !ValidateConfiguration())
+            {
+                return;
+            }
+
+            rejoining = true;
+
             Connect();
         }
 
@@ -269,16 +338,23 @@ namespace Shooter.Flow
         {
             PhotonNetwork.AutomaticallySyncScene = true;
 
-            PhotonNetwork.NickName = string.IsNullOrWhiteSpace(nickname) ? $"Player-{UnityEngine.Random.Range(1000, 10000)}" : nickname.Trim();
+            PhotonNetwork.AuthValues = new AuthenticationValues(userId);
+
+            PhotonNetwork.NickName = nickname;
 
             AppSettings settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
 
             settings.AppVersion = gameVersion;
 
+            if (rejoining && !string.IsNullOrEmpty(reconnectRegion))
+            {
+                settings.FixedRegion = reconnectRegion;
+            }
+
             wantsMenu = false;
             busy = true;
 
-            Status = "Connecting";
+            Status = rejoining ? "Reconectando..." : "Connecting";
 
             displayedMatch = int.MinValue;
 
@@ -289,6 +365,8 @@ namespace Shooter.Flow
                 PhotonNetwork.AutomaticallySyncScene = false;
 
                 loadingOverlay.SetVisible(false);
+
+                rejoining = false;
 
                 SetError("Connection request failed.");
             }
@@ -339,8 +417,25 @@ namespace Shooter.Flow
 
         public override void OnConnectedToMaster()
         {
-            if (!busy || wantsMenu || PhotonNetwork.InRoom)
+            if (wantsMenu)
             {
+                DisconnectOrOpenMenu();
+
+                return;
+            }
+
+            if (!busy || PhotonNetwork.InRoom)
+            {
+                return;
+            }
+
+            if (rejoining)
+            {
+                if (!PhotonNetwork.RejoinRoom(reconnectRoom))
+                {
+                    ReturnAfterFailure("No se pudo solicitar la reconexión.");
+                }
+
                 return;
             }
 
@@ -366,7 +461,9 @@ namespace Shooter.Flow
                 { LobbyReadyKey, int.MinValue },
                 { LobbyCleanupKey, int.MinValue },
                 { MapReadyKey, int.MinValue },
-                { CleanupReadyKey, int.MinValue }
+                { CleanupReadyKey, int.MinValue },
+                { ReconnectReadyKey, int.MinValue },
+                { RejoinPendingKey, false }
             };
 
             return PhotonNetwork.LocalPlayer.SetCustomProperties(properties);
@@ -378,6 +475,8 @@ namespace Shooter.Flow
 
             Hashtable properties = Encode(initial);
 
+            properties[RoomTokenKey] = Guid.NewGuid().ToString("N");
+
             AddInitialRoundProperties(properties);
 
             RoomOptions options = new RoomOptions
@@ -386,8 +485,8 @@ namespace Shooter.Flow
                 IsOpen = true,
                 IsVisible = true,
                 CleanupCacheOnLeave = true,
-                PlayerTtl = 0,
-                EmptyRoomTtl = 0,
+                PlayerTtl = ReservationMilliseconds,
+                EmptyRoomTtl = ReservationMilliseconds,
                 BroadcastPropsChangeToAll = true,
                 CustomRoomProperties = properties
             };
@@ -402,8 +501,6 @@ namespace Shooter.Flow
 
         public override void OnJoinedRoom()
         {
-            busy = false;
-
             Status = $"In room {PhotonNetwork.CurrentRoom.Name}";
 
             if (!ValidateRoom())
@@ -412,6 +509,37 @@ namespace Shooter.Flow
 
                 return;
             }
+
+            if (rejoining)
+            {
+                if (!TryRead(out Snapshot state) || !IsStartedMatch(state.Phase) || state.MatchIndex != reconnectMatch || !PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomTokenKey, out object token) || !Equals(token, reconnectToken))
+                {
+                    ClearReconnect();
+
+                    rejoining = false;
+
+                    ReturnAfterFailure("La partida anterior ya no está disponible.");
+
+                    return;
+                }
+
+                Hashtable properties = new Hashtable
+                {
+                    { RejoinPendingKey, true },
+                    { ReconnectReadyKey, int.MinValue }
+                };
+
+                if (!PhotonNetwork.LocalPlayer.SetCustomProperties(properties))
+                {
+                    ReturnAfterFailure("No se pudo preparar la reconexión.");
+
+                    return;
+                }
+
+                rejoining = false;
+            }
+
+            busy = false;
 
             nextTick = 0f;
         }
@@ -466,6 +594,13 @@ namespace Shooter.Flow
             if (IsLobbyPhase(state.Phase))
             {
                 loadingOverlay.SetVisible(!HasAck(PhotonNetwork.LocalPlayer, LobbyReadyKey, state.MatchIndex));
+
+                return;
+            }
+
+            if (state.Phase == MatchFlowPhase.Reconnecting)
+            {
+                loadingOverlay.SetVisible(displayedMatch != state.MatchIndex);
 
                 return;
             }
@@ -528,6 +663,10 @@ namespace Shooter.Flow
 
                 case MatchFlowPhase.InMatch:
                     ProcessMatch(state, enoughPlayers);
+                    break;
+
+                case MatchFlowPhase.Reconnecting:
+                    ProcessReconnect(state, players, enoughPlayers);
                     break;
 
                 case MatchFlowPhase.Results:
@@ -628,10 +767,34 @@ namespace Shooter.Flow
                 return;
             }
 
+            if (HasReconnectPending())
+            {
+                Commit(state, MatchFlowPhase.Reconnecting, state.MatchIndex, state.Scene, Deadline(ReconnectSeconds));
+
+                return;
+            }
+
             if (!enoughPlayers)
             {
                 Commit(state, MatchFlowPhase.Results, state.MatchIndex, state.Scene, Deadline(resultsSeconds), aborted: true);
             }
+        }
+
+        private void ProcessReconnect(Snapshot state, Player[] players, bool enoughPlayers)
+        {
+            if (Expired(state))
+            {
+                Commit(state, MatchFlowPhase.Results, state.MatchIndex, state.Scene, Deadline(resultsSeconds), aborted: true);
+
+                return;
+            }
+
+            if (!enoughPlayers || HasReconnectPending() || !AllAcknowledged(players, ReconnectReadyKey, state.Revision))
+            {
+                return;
+            }
+
+            Commit(state, MatchFlowPhase.InMatch, state.MatchIndex, state.Scene, 0);
         }
 
         private void ProcessResults(Snapshot state)
@@ -899,12 +1062,52 @@ namespace Shooter.Flow
                 return 0f;
             }
 
-            if (state.Phase != MatchFlowPhase.LobbyCountdown && state.Phase != MatchFlowPhase.LobbyCleanup && state.Phase != MatchFlowPhase.Results && state.Phase != MatchFlowPhase.LoadingMap && state.Phase != MatchFlowPhase.Cleanup)
+            if (state.Phase != MatchFlowPhase.Reconnecting && state.Phase != MatchFlowPhase.LobbyCountdown && state.Phase != MatchFlowPhase.LobbyCleanup && state.Phase != MatchFlowPhase.Results && state.Phase != MatchFlowPhase.LoadingMap && state.Phase != MatchFlowPhase.Cleanup)
             {
                 return 0f;
             }
 
             return Mathf.Max(0f, unchecked(state.Deadline - PhotonNetwork.ServerTimestamp) / 1000f);
+        }
+
+        private static bool IsStartedMatch(MatchFlowPhase phase)
+        {
+            return phase == MatchFlowPhase.InMatch || phase == MatchFlowPhase.Reconnecting;
+        }
+
+        private void RememberMatch()
+        {
+            if (wantsMenu || rejoining || !TryRead(out Snapshot state))
+            {
+                return;
+            }
+
+            if (!IsStartedMatch(state.Phase))
+            {
+                ClearReconnect();
+
+                return;
+            }
+
+            if (!PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomTokenKey, out object token) || token is not string roomToken)
+            {
+                return;
+            }
+
+            reconnectRoom = PhotonNetwork.CurrentRoom.Name;
+            reconnectRegion = PhotonNetwork.CloudRegion;
+            reconnectToken = roomToken;
+            reconnectMatch = state.MatchIndex;
+            reconnectUntil = Time.realtimeSinceStartup + ReconnectSeconds;
+        }
+
+        private void ClearReconnect()
+        {
+            reconnectRoom = null;
+            reconnectRegion = null;
+            reconnectToken = null;
+            reconnectMatch = -1;
+            reconnectUntil = 0f;
         }
 
         public void LeaveToMenu()
@@ -914,21 +1117,21 @@ namespace Shooter.Flow
                 return;
             }
 
+            RememberMatch();
+
+            bool reserve = !string.IsNullOrEmpty(reconnectRoom) && TryRead(out Snapshot state) && IsStartedMatch(state.Phase);
+
             wantsMenu = true;
             busy = true;
 
             Status = "Leaving room";
 
-            if (PhotonNetwork.InRoom)
+            if (PhotonNetwork.InRoom && PhotonNetwork.NetworkingClient.Server == ServerConnection.GameServer && PhotonNetwork.CurrentRoom != null)
             {
-                if (!PhotonNetwork.LeaveRoom(false))
+                if (PhotonNetwork.LeaveRoom(reserve))
                 {
-                    wantsMenu = false;
-
-                    SetError("Leave request failed.");
+                    return;
                 }
-
-                return;
             }
 
             DisconnectOrOpenMenu();
@@ -936,6 +1139,13 @@ namespace Shooter.Flow
 
         private void DisconnectOrOpenMenu()
         {
+            ClientState state = PhotonNetwork.NetworkClientState;
+
+            if (state == ClientState.Disconnecting || state == ClientState.DisconnectingFromGameServer || state == ClientState.Leaving)
+            {
+                return;
+            }
+
             if (PhotonNetwork.IsConnected)
             {
                 PhotonNetwork.Disconnect();
@@ -968,6 +1178,7 @@ namespace Shooter.Flow
 
             busy = false;
             wantsMenu = false;
+            rejoining = false;
 
             PhotonNetwork.AutomaticallySyncScene = false;
 
@@ -995,6 +1206,11 @@ namespace Shooter.Flow
 
         public override void OnJoinRoomFailed(short code, string message)
         {
+            if (rejoining && (code == ErrorCode.GameDoesNotExist || code == ErrorCode.JoinFailedWithRejoinerNotFound))
+            {
+                ClearReconnect();
+            }
+
             ReturnAfterFailure($"Join failed {code}: {message}");
         }
 
@@ -1005,9 +1221,13 @@ namespace Shooter.Flow
 
         public override void OnLeftRoom()
         {
-            wantsMenu = true;
+            if (!wantsMenu)
+            {
+                Status = "Connection lost";
 
-            DisconnectOrOpenMenu();
+                wantsMenu = true;
+                busy = true;
+            }
         }
 
         public override void OnDisconnected(DisconnectCause cause)
@@ -1042,6 +1262,8 @@ namespace Shooter.Flow
 
         public override void OnRoomPropertiesUpdate(Hashtable changed)
         {
+            RememberMatch();
+
             RefreshLoadingOverlay();
 
             nextTick = 0f;
@@ -1067,6 +1289,7 @@ namespace Shooter.Flow
             Active = null;
 
             Application.runInBackground = priorRunInBackground;
+            Application.targetFrameRate = priorFrameRate;
         }
     }
 

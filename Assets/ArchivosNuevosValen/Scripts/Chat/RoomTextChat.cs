@@ -144,7 +144,7 @@ namespace Shooter.Chat
                 return;
             }
 
-            if (!editing && !Keyboard.current.spaceKey.wasPressedThisFrame && Keyboard.current.tKey.wasPressedThisFrame && !Shooter.Flow.SceneLoadingOverlay.IsVisible && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen)
+            if (!editing && !Keyboard.current.escapeKey.wasPressedThisFrame && Keyboard.current.tKey.wasPressedThisFrame && !Shooter.Flow.SceneLoadingOverlay.IsVisible && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen)
             {
                 OpenInput();
             }

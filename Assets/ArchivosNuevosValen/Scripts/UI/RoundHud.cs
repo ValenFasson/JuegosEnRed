@@ -52,6 +52,13 @@ namespace Shooter.UI
 
             text.Clear();
 
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+
+            if (flow != null && flow.Phase == MatchFlowPhase.Reconnecting)
+            {
+                text.Append("Esperando reconexión (").Append(Mathf.CeilToInt(flow.SecondsRemaining)).Append("s)\n");
+            }
+
             text.Append("Round ").Append(rounds.RoundNumber).Append(" | ").Append(rounds.Phase);
 
             AppendTimer();

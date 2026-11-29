@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
+using UnityEngine.Serialization;
 
 namespace Shooter.Flow
 {
@@ -16,7 +17,15 @@ namespace Shooter.Flow
         [SerializeField] private TMP_Text status;
         [SerializeField] private Button joinButton;
         [SerializeField] private Button leaveButton;
-        [SerializeField] private bool toggleLeaveWithSpace;
+        [FormerlySerializedAs("toggleLeaveWithSpace")]
+        [SerializeField] private bool toggleLeaveWithEscape;
+
+        [Header("Main Menu")]
+        [SerializeField] private GameObject namePanel;
+        [SerializeField] private TMP_InputField nameInput;
+        [SerializeField] private Button confirmNameButton;
+        [SerializeField] private Button cancelNameButton;
+        [SerializeField] private Button reconnectButton;
 
         [Header("Pause")]
         [SerializeField] private GameObject pausePanel;
@@ -33,7 +42,22 @@ namespace Shooter.Flow
 
         private void Awake()
         {
-            if (!toggleLeaveWithSpace)
+            if (namePanel != null)
+            {
+                namePanel.SetActive(false);
+
+                if (nameInput != null)
+                {
+                    nameInput.characterLimit = 24;
+                }
+            }
+
+            if (reconnectButton != null)
+            {
+                reconnectButton.gameObject.SetActive(false);
+            }
+
+            if (!toggleLeaveWithEscape)
             {
                 return;
             }
@@ -42,7 +66,7 @@ namespace Shooter.Flow
             {
                 Debug.LogError("Invalid pause menu configuration.", this);
 
-                toggleLeaveWithSpace = false;
+                toggleLeaveWithEscape = false;
 
                 return;
             }
@@ -52,6 +76,21 @@ namespace Shooter.Flow
 
         private void OnEnable()
         {
+            if (confirmNameButton != null)
+            {
+                confirmNameButton.onClick.AddListener(ConfirmName);
+            }
+
+            if (cancelNameButton != null)
+            {
+                cancelNameButton.onClick.AddListener(CancelName);
+            }
+
+            if (reconnectButton != null)
+            {
+                reconnectButton.onClick.AddListener(Reconnect);
+            }
+
             if (joinButton != null)
             {
                 joinButton.onClick.AddListener(Join);
@@ -62,7 +101,7 @@ namespace Shooter.Flow
                 leaveButton.onClick.AddListener(Leave);
             }
 
-            if (toggleLeaveWithSpace)
+            if (toggleLeaveWithEscape)
             {
                 requestLeaveButton.onClick.AddListener(RequestLeave);
                 cancelLeaveButton.onClick.AddListener(CancelLeave);
@@ -71,6 +110,21 @@ namespace Shooter.Flow
 
         private void OnDisable()
         {
+            if (confirmNameButton != null)
+            {
+                confirmNameButton.onClick.RemoveListener(ConfirmName);
+            }
+
+            if (cancelNameButton != null)
+            {
+                cancelNameButton.onClick.RemoveListener(CancelName);
+            }
+
+            if (reconnectButton != null)
+            {
+                reconnectButton.onClick.RemoveListener(Reconnect);
+            }
+
             if (joinButton != null)
             {
                 joinButton.onClick.RemoveListener(Join);
@@ -81,7 +135,7 @@ namespace Shooter.Flow
                 leaveButton.onClick.RemoveListener(Leave);
             }
 
-            if (toggleLeaveWithSpace)
+            if (toggleLeaveWithEscape)
             {
                 requestLeaveButton.onClick.RemoveListener(RequestLeave);
                 cancelLeaveButton.onClick.RemoveListener(CancelLeave);
@@ -93,6 +147,11 @@ namespace Shooter.Flow
         private void Update()
         {
             UpdateLeaveMenu();
+
+            if (namePanel != null && namePanel.activeSelf && Keyboard.current != null && Keyboard.current.escapeKey.wasPressedThisFrame)
+            {
+                CancelName();
+            }
 
             if (Time.unscaledTime < nextRefresh)
             {
@@ -114,7 +173,7 @@ namespace Shooter.Flow
 
         private void UpdateLeaveMenu()
         {
-            if (!toggleLeaveWithSpace)
+            if (!toggleLeaveWithEscape)
             {
                 return;
             }
@@ -131,7 +190,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame || RoomTextChat.IsEditing)
+            if (Keyboard.current == null || !Keyboard.current.escapeKey.wasPressedThisFrame || RoomTextChat.IsEditing)
             {
                 return;
             }
@@ -141,7 +200,7 @@ namespace Shooter.Flow
 
         private static bool CanOpenPause(ShooterSceneFlow flow)
         {
-            return flow != null && PhotonNetwork.InRoom && !flow.IsBusy && !SceneLoadingOverlay.IsVisible && (flow.IsLobbyActive || flow.CanRunRounds);
+            return flow != null && PhotonNetwork.InRoom && !flow.IsBusy && !SceneLoadingOverlay.IsVisible && (flow.IsLobbyActive || flow.CanRunRounds || flow.Phase == MatchFlowPhase.Reconnecting);
         }
 
         private void SetPauseOpen(bool open, bool updateCursor)
@@ -188,7 +247,59 @@ namespace Shooter.Flow
 
         public void Join()
         {
-            ShooterSceneFlow.Active?.ConnectAndJoin();
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+
+            if (flow == null || flow.IsBusy || namePanel == null || nameInput == null)
+            {
+                return;
+            }
+
+            namePanel.SetActive(true);
+
+            nameInput.text = flow.Nickname ?? string.Empty;
+
+            nameInput.Select();
+            nameInput.ActivateInputField();
+        }
+
+        private void ConfirmName()
+        {
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+
+            if (flow == null || flow.IsBusy || nameInput == null)
+            {
+                return;
+            }
+
+            flow.ConnectAndJoin(nameInput.text);
+
+            if (flow.IsBusy)
+            {
+                CancelName();
+            }
+        }
+
+        private void CancelName()
+        {
+            if (nameInput != null)
+            {
+                nameInput.DeactivateInputField();
+            }
+
+            if (namePanel != null)
+            {
+                namePanel.SetActive(false);
+            }
+
+            if (EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+        }
+
+        private void Reconnect()
+        {
+            ShooterSceneFlow.Active?.ReconnectToMatch();
         }
 
         public void Leave()
@@ -200,14 +311,14 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (toggleLeaveWithSpace && (!IsLeaveOpen || !areYouSurePanel.activeInHierarchy || !CanOpenPause(flow)))
+            if (toggleLeaveWithEscape && (!IsLeaveOpen || !areYouSurePanel.activeInHierarchy || !CanOpenPause(flow)))
             {
                 return;
             }
 
             flow.LeaveToMenu();
 
-            if (toggleLeaveWithSpace && flow.IsBusy)
+            if (toggleLeaveWithEscape && flow.IsBusy)
             {
                 SetPauseOpen(false, false);
             }
@@ -217,9 +328,21 @@ namespace Shooter.Flow
         {
             bool inRoom = PhotonNetwork.InRoom;
 
+            bool choosingName = namePanel != null && namePanel.activeSelf;
+
+            if (reconnectButton != null)
+            {
+                reconnectButton.gameObject.SetActive(flow.CanReconnect && !choosingName);
+            }
+
+            if (confirmNameButton != null)
+            {
+                confirmNameButton.interactable = !flow.IsBusy && nameInput != null && !string.IsNullOrWhiteSpace(nameInput.text);
+            }
+
             if (joinButton != null)
             {
-                joinButton.interactable = !inRoom && !flow.IsBusy;
+                joinButton.interactable = !inRoom && !flow.IsBusy && !choosingName;
             }
 
             if (leaveButton != null)
@@ -235,6 +358,8 @@ namespace Shooter.Flow
                 return;
             }
 
+            status.richText = false;
+
             if (!PhotonNetwork.InRoom)
             {
                 status.text = flow.Status;
@@ -242,7 +367,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            int count = PhotonNetwork.CurrentRoom.PlayerCount;
+            int count = PhotonNetwork.PlayerList.Length;
             int seconds = Mathf.CeilToInt(flow.SecondsRemaining);
 
             status.text = flow.Phase switch
@@ -252,10 +377,22 @@ namespace Shooter.Flow
                 MatchFlowPhase.LobbyCleanup => "Preparing match...",
                 MatchFlowPhase.LoadingMap => $"Loading {flow.TargetScene} ({seconds}s)",
                 MatchFlowPhase.InMatch => $"Match {flow.MatchIndex + 1} | {flow.TargetScene}",
+                MatchFlowPhase.Reconnecting => $"Esperando reconexión ({seconds}s)",
                 MatchFlowPhase.Results => GetResultsStatus(flow, seconds),
                 MatchFlowPhase.Cleanup => "Preparing next map...",
                 _ => "Returning to menu"
             };
+
+            if (flow.IsLobbyActive)
+            {
+                foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
+                {
+                    if (!player.IsInactive)
+                    {
+                        status.text += "\n" + player.NickName;
+                    }
+                }
+            }
         }
 
         private static string GetResultsStatus(ShooterSceneFlow flow, int seconds)

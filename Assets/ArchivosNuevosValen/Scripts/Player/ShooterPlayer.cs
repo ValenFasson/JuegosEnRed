@@ -22,6 +22,7 @@ namespace Shooter.Players
         private bool local;
         private bool lobby;
         private bool appliedPlay;
+        private bool appliedRoundAvailability;
 
         private int spawnedRound = -1;
         private int confirmedRound = -1;
@@ -127,7 +128,9 @@ namespace Shooter.Players
                 ConfirmSpawn();
             }
 
-            if (local && appliedPlay != CanControl)
+            bool roundAvailable = ShooterSceneFlow.Active == null || ShooterSceneFlow.Active.CanRunRounds;
+
+            if (appliedRoundAvailability != roundAvailable || (local && appliedPlay != CanControl))
             {
                 ApplyRound();
             }
@@ -177,6 +180,8 @@ namespace Shooter.Players
             {
                 return;
             }
+
+            appliedRoundAvailability = ShooterSceneFlow.Active == null || ShooterSceneFlow.Active.CanRunRounds;
 
             int actor = photonView.OwnerActorNr;
 
