@@ -16,7 +16,8 @@ MonoBehaviour:
     m_Code: es
   m_SharedData: {fileID: 11400000, guid: b7e8baf0f31854c43b7e7fd83b71cb8b, type: 2}
   m_Metadata:
-    m_Items: []
+    m_Items:
+    - rid: 5861691774575837368
   m_TableData:
   - m_Id: 193169915904
     m_Localized: "Munici\xF3n"
@@ -42,6 +43,17 @@ MonoBehaviour:
     m_Localized: Vida
     m_Metadata:
       m_Items: []
+  - m_Id: 23250458574848
+    m_Localized: 'Vida: {health}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
   references:
     version: 2
-    RefIds: []
+    RefIds:
+    - rid: 5861691774575837368
+      type: {class: SmartFormatTag, ns: UnityEngine.Localization.Metadata, asm: Unity.Localization}
+      data:
+        m_Entries: 
+        m_SharedEntries:
+        - id: 23250458574848
