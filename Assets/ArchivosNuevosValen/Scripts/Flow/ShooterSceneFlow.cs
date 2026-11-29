@@ -95,6 +95,8 @@ namespace Shooter.Flow
         private int displayedMatch = int.MinValue;
         private int checkedMatch = int.MinValue;
         private float localLoadDeadline;
+        private float sceneSyncRetryAt;
+        private string expectedScene;
         private string checkedScene;
         private int priorFrameRate;
         private AudioListener fallbackListener;
@@ -340,6 +342,13 @@ namespace Shooter.Flow
 
             bool inTargetScene = SceneManager.GetActiveScene().name == state.Scene;
 
+            if (expectedScene != state.Scene)
+            {
+                expectedScene = state.Scene;
+
+                sceneSyncRetryAt = Time.realtimeSinceStartup + 2f;
+            }
+
             if (!ValidateLocalMap(state, inTargetScene))
             {
                 return;
@@ -349,6 +358,20 @@ namespace Shooter.Flow
 
             if (!PhotonNetwork.IsMasterClient)
             {
+                if (!inTargetScene && Time.realtimeSinceStartup >= sceneSyncRetryAt)
+                {
+                    sceneSyncRetryAt = Time.realtimeSinceStartup + 5f;
+
+                    if (!CanLoad(state.Scene))
+                    {
+                        FailMapLoad($"Invalid map {state.Scene}: scene missing from Build Profiles.");
+
+                        return;
+                    }
+
+                    PhotonNetwork.LoadLevel(state.Scene);
+                }
+
                 return;
             }
 
@@ -465,6 +488,7 @@ namespace Shooter.Flow
             displayedMatch = int.MinValue;
             checkedMatch = int.MinValue;
             checkedScene = null;
+            expectedScene = null;
 
             loadingOverlay.SetVisible(true);
 
@@ -1427,6 +1451,7 @@ namespace Shooter.Flow
             displayedMatch = int.MinValue;
             checkedMatch = int.MinValue;
             checkedScene = null;
+            expectedScene = null;
 
             busy = false;
             wantsMenu = false;

@@ -108,7 +108,7 @@ namespace Shooter.Chat
                 return;
             }
 
-            bool joined = voiceClient.Client != null && voiceClient.Client.InRoom && voiceClient.Client.CurrentRoom.Name == PhotonNetwork.CurrentRoom.Name + PunVoiceClient.VoiceRoomNameSuffix;
+            bool joined = voiceClient.Client != null && voiceClient.Client.InRoom && voiceClient.Client.CurrentRoom != null && voiceClient.Client.CurrentRoom.Name == PhotonNetwork.CurrentRoom.Name + PunVoiceClient.VoiceRoomNameSuffix;
 
             if (!joined)
             {
@@ -150,7 +150,13 @@ namespace Shooter.Chat
             }
 
             recorder.TransmitEnabled = audible;
-            recorder.RecordingEnabled = true;
+
+            if (!recorder.RecordingEnabled)
+            {
+                recorder.RecordingEnabled = true;
+
+                nextMicRetry = Time.unscaledTime + RetryInterval;
+            }
 
             if (recorder.LevelMeter == null)
             {
@@ -224,10 +230,16 @@ namespace Shooter.Chat
 
         private void StopVoice()
         {
-            recorder.TransmitEnabled = false;
-            recorder.RecordingEnabled = false;
+            if (recorder != null)
+            {
+                recorder.TransmitEnabled = false;
+                recorder.RecordingEnabled = false;
+            }
 
-            audioSource.mute = true;
+            if (audioSource != null)
+            {
+                audioSource.mute = true;
+            }
         }
 
         private void OnDisable()
