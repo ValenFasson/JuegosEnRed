@@ -13,6 +13,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 {
     [SerializeField] private GunDefinition[] gunCatalog;
     [SerializeField, Min(0f)] private float eyeHeight = 1.5f;
+    [SerializeField, Min(0f)] private float maxOriginDistance = 4f;
     [SerializeField] private LayerMask hitMask = ~0;
 
     private sealed class WeaponState
@@ -68,19 +69,19 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         }
     }
 
-    public void RequestShot(GunDefinition gun, int sequence, Vector3 direction)
+    public void RequestShot(GunDefinition gun, int sequence, Vector3 origin, Vector3 direction)
     {
         if (gun == null || !IsLocalOwner())
             return;
 
         if (!PhotonNetwork.InRoom)
         {
-            ProcessShot(gun, sequence, direction, 0);
+            ProcessShot(gun, sequence, origin, direction, 0);
             return;
         }
 
         photonView.RPC(nameof(RpcRequestShot), RpcTarget.MasterClient,
-            gun.GunName, sequence, direction);
+            gun.GunName, sequence, origin, direction);
     }
 
     public void RequestReload(GunDefinition gun, int sequence)
@@ -99,7 +100,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     }
 
     [PunRPC]
-    private void RpcRequestShot(string gunName, int sequence, Vector3 direction, PhotonMessageInfo info)
+    private void RpcRequestShot(string gunName, int sequence, Vector3 origin, Vector3 direction, PhotonMessageInfo info)
     {
         if (!PhotonNetwork.IsMasterClient || !IsRequestFromOwner(info.Sender))
             return;
@@ -108,7 +109,50 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         if (gun == null)
             return;
 
-        ProcessShot(gun, sequence, direction, info.Sender.ActorNumber);
+        ProcessShot(gun, sequence, origin, direction, info.Sender.ActorNumber);
+    }
+
+    /// <summary>
+    /// Lo manda el Master Client a todos: cada cliente crea su propia bala.
+    /// Solo la bala del Master Client hace daño, las demas son visuales.
+    /// </summary>
+    [PunRPC]
+    private void RpcSpawnBullet(string gunName, Vector3 origin, Vector3 direction, int shooterActor, int sequence,
+        PhotonMessageInfo info)
+    {
+        if (info.Sender == null || !info.Sender.IsMasterClient)
+            return;
+
+        // El que disparo ya creo su bala visual al apretar el click (para no sentir lag).
+        if (photonView.IsMine && !PhotonNetwork.IsMasterClient)
+            return;
+
+        GunDefinition gun = FindGun(gunName);
+        if (gun == null)
+            return;
+
+        // El disparo de otro jugador: lo escuchamos en 3D desde su posicion.
+        // (El que dispara ya escucho su propio disparo en PlayerWeaponController.)
+        if (!photonView.IsMine)
+        {
+            PlayerSounds sounds = GetComponent<PlayerSounds>();
+            if (sounds != null)
+                sounds.PlayClip(gun.Audio.Shot, 1f);
+        }
+
+        SpawnBullet(gun, origin, direction, PhotonNetwork.IsMasterClient, shooterActor, sequence);
+    }
+
+    /// <summary>Crea una bala local. canDamage solo debe ser true en el Master Client (u offline).</summary>
+    public void SpawnBullet(GunDefinition gun, Vector3 origin, Vector3 direction, bool canDamage,
+        int shooterActor, int sequence)
+    {
+        if (gun == null || gun.ProjectilePrefab == null)
+            return;
+
+        // Del pool: reusa una bala apagada si hay, o crea una nueva si no.
+        Bullet bullet = BulletPool.Get(gun.ProjectilePrefab, origin, Quaternion.LookRotation(direction));
+        bullet.Launch(gun, direction, transform, hitMask, canDamage, shooterActor, sequence);
     }
 
     [PunRPC]
@@ -125,7 +169,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     }
 
     [PunRPC]
-    private void RpcSetOwnerAmmo(int sequence, int magazine, int reserve, PhotonMessageInfo info)
+    private void RpcSetOwnerAmmo(int sequence, int magazine, int reserve, string gunName, PhotonMessageInfo info)
     {
         if (PhotonNetwork.InRoom && (info.Sender == null || !info.Sender.IsMasterClient))
             return;
@@ -133,15 +177,22 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         if (!IsLocalOwner() || weaponController == null)
             return;
 
-        weaponController.ApplyAuthoritativeAmmo(sequence, magazine, reserve);
+        weaponController.ApplyAuthoritativeAmmo(sequence, magazine, reserve, gunName);
     }
 
-    private void ProcessShot(GunDefinition gun, int sequence, Vector3 direction, int shooterActor)
+    private void ProcessShot(GunDefinition gun, int sequence, Vector3 origin, Vector3 direction, int shooterActor)
     {
         WeaponState state = GetState(gun);
         double now = PhotonNetwork.InRoom ? PhotonNetwork.Time : Time.time;
+        PlayerHealth shooterHealth = GetComponent<PlayerHealth>();
+
+        // Solo se puede disparar el arma que el jugador tiene en la mano.
+        bool holdsGun = weaponController != null && weaponController.CurrentGun == gun;
+        if (!holdsGun)
+            return;
 
         bool valid = gun.FireMode != GunFireMode.Burst &&
+                     (shooterHealth == null || !shooterHealth.IsDead) &&
                      direction.sqrMagnitude > 0.9f &&
                      direction.sqrMagnitude < 1.1f &&
                      !state.IsReloading &&
@@ -155,11 +206,37 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         }
 
         state.Magazine--;
-        state.NextShotAt = now + gun.CadenceSeconds;
+        state.NextShotAt = now + weaponController.CadenceSeconds; // con doble pistola es mas rapido
 
-        Vector3 origin = transform.position + Vector3.up * eyeHeight;
-        ResolveHitscan(gun, origin, direction.normalized, shooterActor, sequence);
+        // El cliente manda desde donde disparo (la camara cambia de altura al agacharse).
+        // Si el origen queda muy lejos del jugador no se le cree y se usa la altura de ojos.
+        if (Vector3.Distance(origin, transform.position) > maxOriginDistance)
+            origin = transform.position + Vector3.up * eyeHeight;
+
+        // La escopeta tira varios perdigones, cada uno con su desvio.
+        for (int i = 0; i < gun.ProjectilesPerShot; i++)
+        {
+            Vector3 pelletDirection = gun.GetSpreadDirection(direction.normalized);
+
+            if (gun.UseProjectile)
+                FireProjectile(gun, origin, pelletDirection, shooterActor, sequence);
+            else
+                ResolveHitscan(gun, origin, pelletDirection, shooterActor, sequence);
+        }
+
         SendAmmoToOwner(sequence, state);
+    }
+
+    private void FireProjectile(GunDefinition gun, Vector3 origin, Vector3 direction, int shooterActor, int sequence)
+    {
+        if (!PhotonNetwork.InRoom)
+        {
+            SpawnBullet(gun, origin, direction, true, shooterActor, sequence);
+            return;
+        }
+
+        photonView.RPC(nameof(RpcSpawnBullet), RpcTarget.All,
+            gun.GunName, origin, direction, shooterActor, sequence);
     }
 
     private void ResolveHitscan(GunDefinition gun, Vector3 origin, Vector3 direction, int shooterActor, int sequence)
@@ -198,7 +275,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         WeaponState state = GetState(gun);
         double now = PhotonNetwork.InRoom ? PhotonNetwork.Time : Time.time;
 
-        if (state.IsReloading || state.Magazine >= gun.MagazineSize || state.Reserve <= 0)
+        if (state.IsReloading || state.Magazine >= GetMagazineSize(state) || state.Reserve <= 0)
         {
             SendAmmoToOwner(sequence, state);
             return;
@@ -220,7 +297,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
     private void CompleteReload(WeaponState state, string gunName, int sequence)
     {
-        int transfer = Mathf.Min(state.Definition.MagazineSize - state.Magazine, state.Reserve);
+        int transfer = Mathf.Max(0, Mathf.Min(GetMagazineSize(state) - state.Magazine, state.Reserve));
         state.Magazine += transfer;
         state.Reserve -= transfer;
         state.IsReloading = false;
@@ -271,7 +348,38 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
             weaponController.CurrentGun.GunName == gunName)
             return weaponController.CurrentGun;
 
-        return null;
+        return GunDefinition.FindByName(gunName);
+    }
+
+    /// <summary>Tamaño del cargador del arma (el doble si el jugador la tiene doble).</summary>
+    private int GetMagazineSize(WeaponState state)
+    {
+        if (weaponController != null && weaponController.CurrentGun == state.Definition)
+            return weaponController.MagazineSize;
+
+        return state.Definition.MagazineSize;
+    }
+
+    /// <summary>
+    /// Solo Master Client: pone las balas de un arma (al agarrarla del piso).
+    /// No le avisa al dueño: las balas le llegan junto con el arma (PlayerInventory.RpcSetWeapon).
+    /// </summary>
+    public void SetAmmo(GunDefinition gun, int magazine, int reserve)
+    {
+        WeaponState state = GetState(gun);
+        state.Magazine = Mathf.Max(0, magazine);
+        state.Reserve = Mathf.Max(0, reserve);
+        state.IsReloading = false;
+        state.ReloadCompletesAt = 0d;
+        PersistState(gun.GunName, state);
+    }
+
+    /// <summary>Solo Master Client: cuantas balas tiene un arma (al soltarla).</summary>
+    public void GetAmmo(GunDefinition gun, out int magazine, out int reserve)
+    {
+        WeaponState state = GetState(gun);
+        magazine = state.Magazine;
+        reserve = state.Reserve;
     }
 
     private void SendAmmoToOwner(int sequence, WeaponState state)
@@ -279,17 +387,20 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         if (PhotonNetwork.InRoom)
             PersistState(state.Definition.GunName, state);
 
+        // Se manda tambien el nombre del arma: asi el cliente ignora balas de un arma que ya no tiene.
+        string gunName = state.Definition.GunName;
+
         if (!PhotonNetwork.InRoom)
         {
             if (weaponController != null)
-                weaponController.ApplyAuthoritativeAmmo(sequence, state.Magazine, state.Reserve);
+                weaponController.ApplyAuthoritativeAmmo(sequence, state.Magazine, state.Reserve, gunName);
             return;
         }
 
         Player owner = photonView.Owner;
         if (owner != null)
         {
-            photonView.RPC(nameof(RpcSetOwnerAmmo), owner, sequence, state.Magazine, state.Reserve);
+            photonView.RPC(nameof(RpcSetOwnerAmmo), owner, sequence, state.Magazine, state.Reserve, gunName);
         }
     }
 
@@ -324,10 +435,11 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         string prefix = GetStatePropertyPrefix(gunName);
         Hashtable properties = PhotonNetwork.CurrentRoom.CustomProperties;
 
+        // El maximo es el doble por si tiene doble pistola.
         if (properties.TryGetValue(prefix + "mag", out object magazine) && magazine is int mag)
-            state.Magazine = Mathf.Clamp(mag, 0, state.Definition.MagazineSize);
+            state.Magazine = Mathf.Clamp(mag, 0, state.Definition.MagazineSize * 2);
         if (properties.TryGetValue(prefix + "reserve", out object reserve) && reserve is int reserveAmmo)
-            state.Reserve = Mathf.Clamp(reserveAmmo, 0, state.Definition.MaxReserveAmmo);
+            state.Reserve = Mathf.Clamp(reserveAmmo, 0, state.Definition.MaxReserveAmmo * 2);
         if (properties.TryGetValue(prefix + "next", out object nextShot) && nextShot is double nextAt)
             state.NextShotAt = nextAt;
         if (properties.TryGetValue(prefix + "reload", out object reload) && reload is double reloadAt)

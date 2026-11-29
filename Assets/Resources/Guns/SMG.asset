@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c1106d01aa421a9e4e9c02450e01ea, type: 3}
+  m_Name: SMG
+  m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
+  gunName: Subfusil
+  type: 1
+  icon: {fileID: 0}
+  fireMode: 1
+  cadenceSeconds: 0.08
+  range: 80
+  projectilesPerShot: 1
+  spreadAngle: 1.5
+  useProjectile: 1
+  projectilePrefab: {fileID: 9033331141354296874, guid: ef96999403914a747a96a3332dec24a2, type: 3}
+  projectileSpeed: 90
+  projectileGravity: 0
+  baseDamage: 14
+  headshotMultiplier: 1.5
+  magazineSize: 30
+  maxReserveAmmo: 90
+  reloadTime: 1.6
+  equipTime: 0.25
+  recoil: {x: 0, y: 0.5}
+  aimMovementMultiplier: 0.85
+  canDualWield: 0
+  aimPosition: {x: -0.2, y: 0.12, z: -0.04}
+  aimFovMultiplier: 0.8
+  useScope: 0
+  prefab: {fileID: 6713721421596423253, guid: c89dedb2c35bd1242bffac0b46722cfe, type: 3}
+  firstPersonPosition: {x: 0, y: 0, z: 0}
+  muzzlePoint: {fileID: 2930901309419606172, guid: c89dedb2c35bd1242bffac0b46722cfe, type: 3}
+  animations:
+    Idle: {fileID: 0}
+    Fire: {fileID: 0}
+    Reload: {fileID: 0}
+    Equip: {fileID: 0}
+  audio:
+    Shot: {fileID: 0}
+    Reload: {fileID: 0}
+    Equip: {fileID: 0}
+    Empty: {fileID: 0}
+  effects:
+    Muzzle: {fileID: 0}
+    Impact: {fileID: 0}
+    Tracer: {fileID: 0}

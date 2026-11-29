@@ -1,0 +1,55 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8c1106d01aa421a9e4e9c02450e01ea, type: 3}
+  m_Name: Shotgun
+  m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
+  gunName: Escopeta
+  type: 3
+  icon: {fileID: 0}
+  fireMode: 0
+  cadenceSeconds: 0.8
+  range: 40
+  projectilesPerShot: 8
+  spreadAngle: 5
+  useProjectile: 1
+  projectilePrefab: {fileID: 9033331141354296874, guid: ef96999403914a747a96a3332dec24a2, type: 3}
+  projectileSpeed: 80
+  projectileGravity: 0
+  baseDamage: 11
+  headshotMultiplier: 1.5
+  magazineSize: 6
+  maxReserveAmmo: 24
+  reloadTime: 2.2
+  equipTime: 0.25
+  recoil: {x: 0, y: 3}
+  aimMovementMultiplier: 0.8
+  canDualWield: 0
+  aimPosition: {x: -0.2, y: 0.11, z: -0.04}
+  aimFovMultiplier: 0.85
+  useScope: 0
+  prefab: {fileID: 5763208987863565586, guid: fbfdb23b1af508d428cc6c42ecdd8fc6, type: 3}
+  firstPersonPosition: {x: 0, y: 0, z: 0}
+  muzzlePoint: {fileID: 4177648551080988499, guid: fbfdb23b1af508d428cc6c42ecdd8fc6, type: 3}
+  animations:
+    Idle: {fileID: 0}
+    Fire: {fileID: 0}
+    Reload: {fileID: 0}
+    Equip: {fileID: 0}
+  audio:
+    Shot: {fileID: 0}
+    Reload: {fileID: 0}
+    Equip: {fileID: 0}
+    Empty: {fileID: 0}
+  effects:
+    Muzzle: {fileID: 0}
+    Impact: {fileID: 0}
+    Tracer: {fileID: 0}
