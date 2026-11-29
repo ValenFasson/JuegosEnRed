@@ -88,6 +88,11 @@ namespace Shooter.Flow
                 nameInput.onSubmit.AddListener(SubmitName);
             }
 
+            if (roomInput != null)
+            {
+                roomInput.onSubmit.AddListener(SubmitName);
+            }
+
             if (confirmNameButton != null)
             {
                 confirmNameButton.onClick.AddListener(ConfirmName);
@@ -150,6 +155,11 @@ namespace Shooter.Flow
             if (nameInput != null)
             {
                 nameInput.onSubmit.RemoveListener(SubmitName);
+            }
+
+            if (roomInput != null)
+            {
+                roomInput.onSubmit.RemoveListener(SubmitName);
             }
 
             if (toggleLeaveWithEscape)

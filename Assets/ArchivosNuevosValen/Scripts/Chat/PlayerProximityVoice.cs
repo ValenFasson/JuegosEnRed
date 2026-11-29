@@ -45,7 +45,10 @@ namespace Shooter.Chat
                 return;
             }
 
-            gameObject.AddComponent<PhotonVoiceView>();
+            if (GetComponent<PhotonVoiceView>() == null)
+            {
+                gameObject.AddComponent<PhotonVoiceView>();
+            }
         }
 
         private void Update()
@@ -61,8 +64,8 @@ namespace Shooter.Chat
             bool owner = inRoom && photonView.OwnerActorNr == PhotonNetwork.LocalPlayer.ActorNumber && photonView.IsMine;
             bool audible = inRoom && CanSpeak();
 
-            recorder.RecordingEnabled = owner;
             recorder.TransmitEnabled = owner && audible;
+            recorder.RecordingEnabled = owner;
 
             speaker.mute = !audible || owner;
         }
