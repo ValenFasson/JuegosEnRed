@@ -50,6 +50,8 @@ GameObject:
   - component: {fileID: 5025781513180743019}
   - component: {fileID: 2230785401559634426}
   - component: {fileID: 82710857225098575}
+  - component: {fileID: 7010915600391812750}
+  - component: {fileID: 7010915600391812751}
   m_Layer: 0
   m_Name: Parcial2Player
   m_TagString: Untagged
@@ -309,6 +311,32 @@ MonoBehaviour:
   jumpForce: 5
   lookPivot: {fileID: 5586313622799678355}
   mouseSensitivity: 0.1
+--- !u!114 &7010915600391812750
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5064118039399929143}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 308e1442ba234eb2a23126b756f4f26b, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CounterLikeCombatHUD
+  panelPosition: {x: 18, y: 18}
+  panelWidth: 260
+--- !u!114 &7010915600391812751
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5064118039399929143}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 670f94b63e484ee0a8b8f0676bd1842f, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::CounterLikeRotationStabilizer
 --- !u!1 &5358818158654559805
 GameObject:
   m_ObjectHideFlags: 0

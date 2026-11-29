@@ -20,6 +20,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private GameObject weaponVisual;
     private Animation weaponAnimation;
     private Transform muzzlePoint;
+    private PlayerHealth playerHealth;
 
     private int magazineAmmo;
     private int reserveAmmo;
@@ -37,6 +38,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private void Awake()
     {
         combatAuthority = GetComponent<GunCombatAuthority>();
+        playerHealth = GetComponent<PlayerHealth>();
         if (aimCamera == null)
             aimCamera = GetComponentInChildren<Camera>(true);
     }
@@ -61,7 +63,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
     private void Update()
     {
-        if (!IsLocalPlayer || startingGun == null)
+        if (!IsLocalPlayer || startingGun == null || (playerHealth != null && playerHealth.IsDead))
             return;
 
         Mouse mouse = Mouse.current;

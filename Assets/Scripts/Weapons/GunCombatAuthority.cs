@@ -140,8 +140,10 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     {
         WeaponState state = GetState(gun);
         double now = PhotonNetwork.InRoom ? PhotonNetwork.Time : Time.time;
+        PlayerHealth shooterHealth = GetComponent<PlayerHealth>();
 
         bool valid = gun.FireMode != GunFireMode.Burst &&
+                     (shooterHealth == null || !shooterHealth.IsDead) &&
                      direction.sqrMagnitude > 0.9f &&
                      direction.sqrMagnitude < 1.1f &&
                      !state.IsReloading &&

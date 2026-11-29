@@ -21,6 +21,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
     public float CurrentHealth => currentHealth;
     public float MaximumHealth => maximumHealth;
+    public bool IsDead => currentHealth <= 0f;
 
     private void Awake()
     {
@@ -50,7 +51,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     /// <summary>Called on the Master Client's copy after its hitscan finds this player.</summary>
     public void ApplyDamageFromMaster(float damage, int attackerActor, int shotSequence)
     {
-        if (damage <= 0f || (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient))
+        if (damage <= 0f || IsDead || (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient))
             return;
 
         float nextHealth = Mathf.Max(0f, currentHealth - damage);
@@ -91,7 +92,11 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
     private void PublishHealth(float health, int attackerActor, int shotSequence)
     {
-        currentHealth = health;
+        // Update the authoritative copy immediately so multiple hits in one network
+        // interval cannot apply damage against stale health. SetHealth is idempotent
+        // when the room-property update or RPC later carries the same value.
+        SetHealth(health);
+
         if (PhotonNetwork.CurrentRoom != null)
         {
             PhotonNetwork.CurrentRoom.SetCustomProperties(new Hashtable
@@ -121,10 +126,36 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     private void SetHealth(float health)
     {
         float oldHealth = currentHealth;
-        currentHealth = Mathf.Clamp(health, 0f, maximumHealth);
+        float newHealth = Mathf.Clamp(health, 0f, maximumHealth);
+        if (Mathf.Approximately(oldHealth, newHealth))
+            return;
+
+        currentHealth = newHealth;
         onHealthChanged?.Invoke(currentHealth);
 
         if (oldHealth > 0f && currentHealth <= 0f)
+        {
+            HandleDeath();
             onDied?.Invoke();
+        }
+    }
+
+    private void HandleDeath()
+    {
+        PlayerWeaponController weapon = GetComponent<PlayerWeaponController>();
+        if (weapon != null)
+            weapon.enabled = false;
+
+        NetworkFirstPersonController movement = GetComponent<NetworkFirstPersonController>();
+        if (movement != null)
+            movement.enabled = false;
+
+        Rigidbody body = GetComponent<Rigidbody>();
+        if (body != null)
+        {
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            body.isKinematic = true;
+        }
     }
 }
