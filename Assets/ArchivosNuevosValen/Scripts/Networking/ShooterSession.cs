@@ -1,3 +1,4 @@
+
 using System.Collections;
 using Photon.Pun;
 using Photon.Realtime;
@@ -8,14 +9,13 @@ using UnityEngine;
 
 namespace Shooter.Networking
 {
-    // Test scene only.
     [DisallowMultipleComponent]
     public sealed class ShooterSession : MonoBehaviourPunCallbacks
     {
         [SerializeField] private RoundManager rounds;
         [SerializeField] private string roomName = "Valen-ShooterTest-v4";
         [SerializeField] private string gameVersion = "shooter-dev-4";
-        [SerializeField, Range(2, 16)] private int maxPlayers = 4;
+        [SerializeField] private int maxPlayers = 4;
         [SerializeField] private string nickname;
         [SerializeField] private string playerPrefab = "TestPlayerValen";
 
@@ -29,8 +29,15 @@ namespace Shooter.Networking
 
         public string Status { get; private set; } = "Waiting";
 
+        private void OnValidate()
+        {
+            maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
+        }
+
         private void Start()
         {
+            maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
+
             if (!ValidateConfiguration())
             {
                 return;
@@ -50,7 +57,7 @@ namespace Shooter.Networking
                 return false;
             }
 
-            if (rounds == null || !rounds.HasValidSpawns || maxPlayers < 2 || maxPlayers > rounds.SpawnCapacity)
+            if (rounds == null || !rounds.HasValidSpawns || maxPlayers > rounds.SpawnCapacity)
             {
                 SetError("Invalid RoundManager configuration.");
 

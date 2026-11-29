@@ -1,3 +1,4 @@
+
 using System;
 using System.Linq;
 using Photon.Pun;
@@ -6,6 +7,12 @@ using Shooter.Rounds;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Hashtable = ExitGames.Client.Photon.Hashtable;
+
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+#endif
 
 namespace Shooter.Flow
 {
@@ -36,25 +43,34 @@ namespace Shooter.Flow
         internal const string CleanupReadyKey = "sf.cleanReady";
 
         private const int MinimumPlayers = 2;
+        private const int MaximumPlayers = 16;
+
         private const float TickInterval = 0.2f;
 
+#if UNITY_EDITOR
         [Header("Scenes")]
-        [SerializeField] private string mainMenuScene = "ShooterMainMenu";
-        [SerializeField] private string lobbyScene = "ShooterLobby";
-        [SerializeField] private string[] mapScenes = { "ShooterMap01", "ShooterMap02" };
+        [SerializeField] private SceneAsset mainMenuSceneAsset;
+        [SerializeField] private SceneAsset lobbySceneAsset;
+        [SerializeField] private SceneAsset[] mapSceneAssets;
+#endif
+
         [SerializeField] private MonoBehaviour mapSelector;
+
+        [SerializeField, HideInInspector] private string mainMenuScene;
+        [SerializeField, HideInInspector] private string lobbyScene;
+        [SerializeField, HideInInspector] private string[] mapScenes = Array.Empty<string>();
 
         [Header("Room")]
         [SerializeField] private string roomName = "Valen-Shooter-Flow";
         [SerializeField] private string gameVersion = "shooter-flow-1";
-        [SerializeField, Range(2, 16)] private int maxPlayers = 2;
+        [SerializeField] private int maxPlayers = 2;
         [SerializeField] private string nickname;
         [SerializeField] private bool useCombatHealth;
 
         [Header("Timing")]
-        [SerializeField, Range(1, 60)] private int lobbyCountdownSeconds = 5;
-        [SerializeField, Range(1, 60)] private int resultsSeconds = 8;
-        [SerializeField, Range(10, 180)] private int loadTimeoutSeconds = 60;
+        [SerializeField] private int lobbyCountdownSeconds = 5;
+        [SerializeField] private int resultsSeconds = 8;
+        [SerializeField] private int loadTimeoutSeconds = 60;
 
         private bool busy;
         private bool wantsMenu;
@@ -109,6 +125,32 @@ namespace Shooter.Flow
             }
         }
 
+        private void OnValidate()
+        {
+            ClampSettings();
+        }
+
+        private void ClampSettings()
+        {
+            maxPlayers = Mathf.Clamp(maxPlayers, MinimumPlayers, MaximumPlayers);
+
+            lobbyCountdownSeconds = Mathf.Clamp(lobbyCountdownSeconds, 1, 60);
+            resultsSeconds = Mathf.Clamp(resultsSeconds, 1, 60);
+            loadTimeoutSeconds = Mathf.Clamp(loadTimeoutSeconds, 10, 180);
+        }
+
+#if UNITY_EDITOR
+        internal void BakeSceneNames()
+        {
+            mainMenuScene = mainMenuSceneAsset != null ? mainMenuSceneAsset.name : string.Empty;
+            lobbyScene = lobbySceneAsset != null ? lobbySceneAsset.name : string.Empty;
+
+            mapScenes = mapSceneAssets != null
+                ? mapSceneAssets.Select(scene => scene != null ? scene.name : string.Empty).ToArray()
+                : Array.Empty<string>();
+        }
+#endif
+
         private void Awake()
         {
             if (Active != null && Active != this)
@@ -117,6 +159,12 @@ namespace Shooter.Flow
 
                 return;
             }
+
+            ClampSettings();
+
+#if UNITY_EDITOR
+            BakeSceneNames();
+#endif
 
             Active = this;
 
@@ -230,7 +278,7 @@ namespace Shooter.Flow
 
         private bool ValidateConfiguration()
         {
-            if (maxPlayers < MinimumPlayers || maxPlayers > 16 || string.IsNullOrWhiteSpace(roomName) || string.IsNullOrWhiteSpace(gameVersion))
+            if (maxPlayers < MinimumPlayers || maxPlayers > MaximumPlayers || string.IsNullOrWhiteSpace(roomName) || string.IsNullOrWhiteSpace(gameVersion))
             {
                 SetError("Invalid room configuration.");
 
@@ -539,7 +587,6 @@ namespace Shooter.Flow
 
             string nextMap = SelectMap(state.MatchIndex + 1);
 
-            // PUN requires an intermediate scene to reload the same map.
             if (nextMap == state.Scene)
             {
                 Commit(state, MatchFlowPhase.Lobby, state.MatchIndex, lobbyScene, 0, nextMap);
@@ -934,4 +981,29 @@ namespace Shooter.Flow
             Application.runInBackground = priorRunInBackground;
         }
     }
+
+#if UNITY_EDITOR
+    public sealed class ShooterSceneFlowBuildProcessor : IProcessSceneWithReport
+    {
+        public int callbackOrder => 0;
+
+        public void OnProcessScene(Scene scene, BuildReport report)
+        {
+            if (report == null)
+            {
+                return;
+            }
+
+            foreach (GameObject root in scene.GetRootGameObjects())
+            {
+                ShooterSceneFlow[] flows = root.GetComponentsInChildren<ShooterSceneFlow>(true);
+
+                foreach (ShooterSceneFlow flow in flows)
+                {
+                    flow.BakeSceneNames();
+                }
+            }
+        }
+    }
+#endif
 }
