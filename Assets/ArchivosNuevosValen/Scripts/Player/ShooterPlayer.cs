@@ -32,7 +32,9 @@ namespace Shooter.Players
         public bool IsLocal => local;
         public bool IsLobbyAvatar => lobby;
 
-        public bool CanControl => IsInitialized && local && (lobby ? ShooterSceneFlow.Active != null && ShooterSceneFlow.Active.IsLobbyActive : rounds != null && rounds.CanLocalPlay);
+        private bool CanMoveWhileWaiting => !lobby && local && ShooterSceneFlow.Active != null && ShooterSceneFlow.Active.CanMoveWhileWaiting;
+
+        public bool CanControl => IsInitialized && local && PhotonNetwork.InRoom && (lobby ? ShooterSceneFlow.Active != null && ShooterSceneFlow.Active.IsLobbyActive : rounds != null && (rounds.CanLocalPlay || CanMoveWhileWaiting));
 
         public int RoundNumber => rounds != null ? rounds.RoundNumber : 0;
 
@@ -218,7 +220,17 @@ namespace Shooter.Players
 
         private bool IsPresent(int actor)
         {
-            if (!PhotonNetwork.InRoom || !rounds.IsAlive(actor))
+            if (!PhotonNetwork.InRoom)
+            {
+                return false;
+            }
+
+            if (CanMoveWhileWaiting)
+            {
+                return true;
+            }
+
+            if (!rounds.IsAlive(actor))
             {
                 return false;
             }
