@@ -10,26 +10,35 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b8c1106d01aa421a9e4e9c02450e01ea, type: 3}
-  m_Name: TestPistol
+  m_Name: Rifle
   m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
-  gunName: Test Pistol
-  type: 0
+  gunName: Fusil
+  type: 2
   icon: {fileID: 0}
-  fireMode: 0
-  cadenceSeconds: 0.25
-  range: 60
+  fireMode: 1
+  cadenceSeconds: 0.11
+  range: 120
   projectilesPerShot: 1
-  baseDamage: 25
+  spreadAngle: 0.6
+  useProjectile: 1
+  projectilePrefab: {fileID: 9033331141354296874, guid: ef96999403914a747a96a3332dec24a2, type: 3}
+  projectileSpeed: 110
+  projectileGravity: 0
+  baseDamage: 22
   headshotMultiplier: 2
-  magazineSize: 12
-  maxReserveAmmo: 24
-  reloadTime: 1.5
+  magazineSize: 30
+  maxReserveAmmo: 90
+  reloadTime: 2
   equipTime: 0.25
-  recoil: {x: 0, y: 0}
-  aimMovementMultiplier: 0.8
-  prefab: {fileID: 4774474569652399940, guid: 5d8fd5575ebca144c9c820ef2322e23e, type: 3}
+  recoil: {x: 0, y: 0.8}
+  aimMovementMultiplier: 0.75
+  canDualWield: 0
+  aimPosition: {x: -0.2, y: 0.1, z: -0.04}
+  aimFovMultiplier: 0.7
+  useScope: 0
+  prefab: {fileID: 1189150375119662411, guid: d1fdc8002a31c694080e5686ab68c40b, type: 3}
   firstPersonPosition: {x: 0, y: 0, z: 0}
-  muzzlePoint: {fileID: 7473645424477262611, guid: 5d8fd5575ebca144c9c820ef2322e23e, type: 3}
+  muzzlePoint: {fileID: 4769757593145624717, guid: d1fdc8002a31c694080e5686ab68c40b, type: 3}
   animations:
     Idle: {fileID: 0}
     Fire: {fileID: 0}

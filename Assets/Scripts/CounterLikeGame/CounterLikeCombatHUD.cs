@@ -39,14 +39,40 @@ public sealed class CounterLikeCombatHUD : MonoBehaviourPun
         GUI.Box(new Rect(panelPosition.x + 10f, y + 27f, (panelWidth - 20f) * healthRatio, 8f), GUIContent.none);
         GUI.color = oldColor;
 
-        string ammo = weapon != null
-            ? $"BALAS  {weapon.MagazineAmmo} / {weapon.ReserveAmmo}"
-            : "ARMA SIN ASIGNAR";
+        string ammo = "SIN ARMA";
+        if (weapon != null && weapon.CurrentGun != null)
+            ammo = $"{weapon.CurrentGun.GunName.ToUpper()}  {weapon.MagazineAmmo} / {weapon.ReserveAmmo}";
         GUI.Label(new Rect(panelPosition.x + 10f, y + 39f, panelWidth - 20f, 22f), ammo);
+
+        DrawReloadHint(y);
 
         if (health != null && health.IsDead)
         {
             GUI.Box(new Rect(Screen.width * 0.5f - 115f, Screen.height * 0.5f - 32f, 230f, 64f), "ELIMINADO");
         }
+    }
+
+    /// <summary>Cartelito chico a la derecha de las balas: "[R] Recargar", "Recargando..." o "Sin balas".</summary>
+    private void DrawReloadHint(float panelY)
+    {
+        if (weapon == null || weapon.CurrentGun == null)
+            return;
+
+        string hint = "";
+        if (weapon.IsReloading)
+            hint = "Recargando...";
+        else if (weapon.MagazineAmmo == 0 && weapon.ReserveAmmo == 0)
+            hint = "Sin balas";
+        else if (weapon.MagazineAmmo <= weapon.MagazineSize / 3 && weapon.ReserveAmmo > 0)
+            hint = "[R] Recargar"; // aparece cuando queda un tercio del cargador o menos
+
+        if (hint == "")
+            return;
+
+        GUIStyle style = new GUIStyle(GUI.skin.label);
+        style.fontSize = 11;
+        style.normal.textColor = new Color(1f, 0.85f, 0.3f);
+
+        GUI.Label(new Rect(panelPosition.x + panelWidth + 6f, panelY + 41f, 120f, 20f), hint, style);
     }
 }

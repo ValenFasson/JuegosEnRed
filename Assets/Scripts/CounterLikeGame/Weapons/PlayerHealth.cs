@@ -74,6 +74,11 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
             return;
 
         SetHealth(health);
+
+        // Este RPC solo se manda cuando alguien recibe daño (attackerActor es -1 al iniciar).
+        // Si el que pego soy yo, suena el hitmarker (o el sonido de kill).
+        if (attackerActor == PhotonNetwork.LocalPlayer.ActorNumber && PlayerSounds.Local != null)
+            PlayerSounds.Local.PlayHit(health <= 0f);
     }
 
     public override void OnRoomPropertiesUpdate(Hashtable changedProperties)
@@ -146,9 +151,8 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
         if (weapon != null)
             weapon.enabled = false;
 
-        NetworkFirstPersonController movement = GetComponent<NetworkFirstPersonController>();
-        if (movement != null)
-            movement.enabled = false;
+        // El movimiento (PlayerMovement) se frena solo cuando IsDead es true,
+        // asi que no hace falta desactivarlo aca.
 
         Rigidbody body = GetComponent<Rigidbody>();
         if (body != null)
