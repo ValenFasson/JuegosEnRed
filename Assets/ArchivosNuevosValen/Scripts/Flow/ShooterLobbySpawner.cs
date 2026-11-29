@@ -11,7 +11,7 @@ namespace Shooter.Flow
     {
         internal const string AvatarMode = "Lobby";
 
-        [SerializeField] private string playerPrefab = "TestPlayerValen";
+        [SerializeField] private string playerPrefab = "DefinitivePlayer";
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField, Min(0f)] private float respawnDelay = 3f;
         [SerializeField, Min(1f)] private float fallDistance = 20f;

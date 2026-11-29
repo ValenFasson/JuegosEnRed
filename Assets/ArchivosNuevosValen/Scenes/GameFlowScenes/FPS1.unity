@@ -1654,6 +1654,7 @@ MonoBehaviour:
   history: {fileID: 32923783}
   historyScroll: {fileID: 251431632}
   chatPanel: {fileID: 251431631}
+  messageVisibilitySeconds: 5
 --- !u!4 &255277317
 Transform:
   m_ObjectHideFlags: 0
@@ -8107,7 +8108,7 @@ MonoBehaviour:
   gameVersion: shooter-dev-4
   maxPlayers: 2
   nickname: Valen
-  playerPrefab: TestPlayerValen
+  playerPrefab: DefinitivePlayer
 --- !u!114 &1442721563
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8144,7 +8145,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dab99a0ec3801a643a3dd685c2e5e2b2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterMatchSpawner
-  playerPrefab: TestPlayerValen
+  playerPrefab: DefinitivePlayer
 --- !u!4 &1442721565
 Transform:
   m_ObjectHideFlags: 0

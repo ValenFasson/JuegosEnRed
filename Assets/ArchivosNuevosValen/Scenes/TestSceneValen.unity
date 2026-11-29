@@ -330,6 +330,7 @@ MonoBehaviour:
   history: {fileID: 1372414589}
   historyScroll: {fileID: 1742114608}
   chatPanel: {fileID: 1742114604}
+  messageVisibilitySeconds: 5
 --- !u!4 &104918138
 Transform:
   m_ObjectHideFlags: 0
@@ -1446,7 +1447,7 @@ MonoBehaviour:
   gameVersion: shooter-dev-4
   maxPlayers: 2
   nickname: Valen
-  playerPrefab: TestPlayerValen
+  playerPrefab: DefinitivePlayer
 --- !u!114 &1091504275
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1482,6 +1483,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1091504277
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1091504273}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dab99a0ec3801a643a3dd685c2e5e2b2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterMatchSpawner
+  playerPrefab: DefinitivePlayer
 --- !u!1 &1208582516
 GameObject:
   m_ObjectHideFlags: 0
@@ -1900,19 +1914,6 @@ Transform:
   m_Children: []
   m_Father: {fileID: 1713230692}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1091504277
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1091504273}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: dab99a0ec3801a643a3dd685c2e5e2b2, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterMatchSpawner
-  playerPrefab: TestPlayerValen
 --- !u!1 &830000000000
 GameObject:
   m_ObjectHideFlags: 0
@@ -2131,6 +2132,26 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!114 &830000000008
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 350952930}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b67e07e2ce3c42a1aef07f34939cd3d9, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Shooter.UI.MatchResultsHud
+  rounds: {fileID: 1091504275}
+  panel: {fileID: 830000000004}
+  title: {fileID: 830000000012}
+  players: {fileID: 830000000016}
+  kills: {fileID: 830000000020}
+  deaths: {fileID: 830000000024}
+  scores: {fileID: 830000000028}
+  footer: {fileID: 830000000032}
 --- !u!1 &830000000009
 GameObject:
   m_ObjectHideFlags: 0
@@ -2953,26 +2974,6 @@ MonoBehaviour:
   m_hasFontAssetChanged: 0
   m_baseMaterial: {fileID: 0}
   m_maskOffset: {x: 0, y: 0, z: 0, w: 0}
---- !u!114 &830000000008
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 350952930}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b67e07e2ce3c42a1aef07f34939cd3d9, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Shooter.UI.MatchResultsHud
-  rounds: {fileID: 1091504275}
-  panel: {fileID: 830000000004}
-  title: {fileID: 830000000012}
-  players: {fileID: 830000000016}
-  kills: {fileID: 830000000020}
-  deaths: {fileID: 830000000024}
-  scores: {fileID: 830000000028}
-  footer: {fileID: 830000000032}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:
   m_ObjectHideFlags: 0

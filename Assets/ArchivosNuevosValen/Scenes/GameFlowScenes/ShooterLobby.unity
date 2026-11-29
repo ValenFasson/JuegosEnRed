@@ -624,6 +624,7 @@ MonoBehaviour:
   history: {fileID: 1372414589}
   historyScroll: {fileID: 1742114608}
   chatPanel: {fileID: 1742114604}
+  messageVisibilitySeconds: 5
 --- !u!4 &104918138
 Transform:
   m_ObjectHideFlags: 0
@@ -2083,15 +2084,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterFlowHud
   status: {fileID: 681162318}
+  countdown: {fileID: 830000000003}
   joinButton: {fileID: 0}
   leaveButton: {fileID: 1592568947}
   toggleLeaveWithEscape: 1
+  namePanel: {fileID: 0}
+  nameInput: {fileID: 0}
+  roomInput: {fileID: 0}
+  confirmNameButton: {fileID: 0}
+  cancelNameButton: {fileID: 0}
+  reconnectButton: {fileID: 0}
   pausePanel: {fileID: 287371617}
   leavePanel: {fileID: 1225742048}
   areYouSurePanel: {fileID: 1916527764}
   requestLeaveButton: {fileID: 1481693008}
   cancelLeaveButton: {fileID: 1729357236}
-  countdown: {fileID: 830000000003}
 --- !u!4 &350952932
 Transform:
   m_ObjectHideFlags: 0
@@ -7040,7 +7047,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b79a8653907c48f3a66b6e0a4f67b8ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterLobbySpawner
-  playerPrefab: TestPlayerValen
+  playerPrefab: DefinitivePlayer
   spawnPoints:
   - {fileID: 2012505776}
   - {fileID: 993814568}

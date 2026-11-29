@@ -1,4 +1,5 @@
 using Photon.Pun;
+using Shooter.Players;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -96,6 +97,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
     // ---------- Componentes ----------
     private CharacterController controller;
+    private ShooterPlayer shooterPlayer;
     private PlayerHealth health;
     private PlayerWeaponController weapon;
 
@@ -168,6 +170,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        shooterPlayer = GetComponent<ShooterPlayer>();
         health = GetComponent<PlayerHealth>();
         weapon = GetComponent<PlayerWeaponController>();
 
@@ -223,6 +226,17 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         if (health != null && health.IsDead)
         {
             velocity = Vector3.zero;
+            return;
+        }
+
+        // ShooterPlayer owns round/lobby eligibility; this component remains the
+        // sole movement controller and only reads input while that state allows it.
+        if (shooterPlayer != null && !shooterPlayer.CanControl)
+        {
+            velocity = Vector3.zero;
+            moveInput = Vector2.zero;
+            crouchHeld = false;
+            jumpPressedThisFrame = false;
             return;
         }
 

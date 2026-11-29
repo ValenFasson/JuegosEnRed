@@ -15,6 +15,8 @@ namespace Shooter.Players
         [SerializeField] private bool hideLocalBody = true;
 
         private Rigidbody body;
+        private CharacterController characterController;
+        private CapsuleCollider bodyCapsule;
         private Collider[] colliders;
         private Renderer[] renderers;
         private RoundManager rounds;
@@ -43,6 +45,15 @@ namespace Shooter.Players
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
+            characterController = GetComponent<CharacterController>();
+            bodyCapsule = GetComponent<CapsuleCollider>();
+
+            // PlayerMovement owns collision and movement through CharacterController.
+            // Keep the required Rigidbody kinematic and avoid a second root capsule.
+            if (characterController != null && bodyCapsule != null)
+            {
+                bodyCapsule.enabled = false;
+            }
 
             colliders = GetComponentsInChildren<Collider>(true).Where(item => item.enabled).ToArray();
             renderers = GetComponentsInChildren<Renderer>(true).Where(item => item.enabled).ToArray();
@@ -176,8 +187,9 @@ namespace Shooter.Players
 
         private void ConfigurePhysics()
         {
-            body.useGravity = local;
-            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
+            body.useGravity = false;
+            body.isKinematic = true;
+            body.constraints = RigidbodyConstraints.None;
         }
 
         private void ConfigureCamera()
@@ -324,7 +336,10 @@ namespace Shooter.Players
                 ResetVelocity();
             }
 
-            body.isKinematic = !canPlay;
+            // CharacterController movement is gated by PlayerMovement.CanControl.
+            // A dynamic Rigidbody here would apply gravity and collision torque to
+            // the same Transform and cause bouncing/spinning.
+            body.isKinematic = true;
 
             appliedPlay = canPlay;
         }
