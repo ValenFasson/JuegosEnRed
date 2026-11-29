@@ -1,0 +1,8 @@
+{
+  "name": "Shooter.Rounds.Tests",
+  "rootNamespace": "Shooter.Rounds.Tests",
+  "references": ["Shooter.Rounds.Domain"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"],
+  "autoReferenced": false
+}
