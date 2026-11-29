@@ -2602,8 +2602,8 @@ RectTransform:
   - {fileID: 2039320333}
   - {fileID: 251431633}
   - {fileID: 234592387}
-  - {fileID: 810000000000}
   - {fileID: 830000000001}
+  - {fileID: 810000000000}
   - {fileID: 830000000005}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -11561,7 +11561,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 24, y: -24}
-  m_SizeDelta: {x: 420, y: 240}
+  m_SizeDelta: {x: 580, y: 420}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &2039320334
 MonoBehaviour:
