@@ -145,6 +145,16 @@ namespace Shooter.Players
 
             if (local)
             {
+                if (audioListener != null)
+                {
+                    audioListener.enabled = false;
+                }
+
+                if (ShooterSceneFlow.Active != null)
+                {
+                    ShooterSceneFlow.Active.SetLocalListener(null);
+                }
+
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }
@@ -171,6 +181,12 @@ namespace Shooter.Players
         private void ConfigureCamera()
         {
             playerCamera.enabled = local;
+
+            if (local && ShooterSceneFlow.Active != null)
+            {
+                ShooterSceneFlow.Active.SetLocalListener(audioListener);
+            }
+
             audioListener.enabled = local;
         }
 

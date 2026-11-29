@@ -220,5 +220,44 @@ namespace Shooter.Rounds.Tests
 
             CollectionAssert.AreEqual(Two, state.Alive);
         }
+        [Test]
+        public void StatisticsCountUniqueDeathsAndAttributedKills()
+        {
+            RoundState before = StartRound(Three);
+
+            var killers = new System.Collections.Generic.Dictionary<int, int> { { 1, 2 } };
+
+            RoundState after = before.Advance(6000, Three, new[] { 1, 1 }, Countdown, Intermission, true, null, killers);
+
+            Assert.That(after.Statistics.Deaths[0], Is.EqualTo(1));
+            Assert.That(after.Statistics.Kills[1], Is.EqualTo(1));
+
+            Assert.That(after.Advance(6001, Three, new[] { 1 }, Countdown, Intermission, true, null, killers), Is.Null);
+        }
+
+        [Test]
+        public void TestEliminationDoesNotInventAKiller()
+        {
+            RoundState after = StartRound(Two).Advance(6000, Two, new[] { 1 }, Countdown, Intermission);
+
+            Assert.That(after.Statistics.Deaths[0], Is.EqualTo(1));
+            Assert.That(after.Statistics.Kills[1], Is.Zero);
+            Assert.That(after.ScoreOf(2), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void LateJoinerIsRegisteredWithoutJoiningCurrentRound()
+        {
+            RoundState before = StartRound(Two);
+
+            var names = new System.Collections.Generic.Dictionary<int, string> { { 1, "One" }, { 2, "Two" }, { 3, "Three" } };
+
+            RoundState after = before.Advance(6000, Three, None, Countdown, Intermission, true, names);
+
+            Assert.That(after.Actors, Does.Contain(3));
+            Assert.That(after.Participants, Does.Not.Contain(3));
+            Assert.That(after.Statistics.Names[2], Is.EqualTo("Three"));
+        }
+
     }
 }

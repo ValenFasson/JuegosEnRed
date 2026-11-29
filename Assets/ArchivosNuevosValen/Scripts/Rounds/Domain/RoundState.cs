@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 
 [assembly: InternalsVisibleTo("Assembly-CSharp")]
@@ -31,10 +32,11 @@ namespace Shooter.Rounds
         public readonly int[] Scores;
         public readonly int[] Alive;
         public readonly int[] Participants;
+        public readonly MatchStatistics Statistics;
 
         public static RoundState Initial => new RoundState(0, 0, RoundPhase.Waiting, 0, 0, Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>(), Array.Empty<int>());
 
-        public RoundState(int revision, int number, RoundPhase phase, int deadline, int winner, int[] actors, int[] scores, int[] alive, int[] participants)
+        public RoundState(int revision, int number, RoundPhase phase, int deadline, int winner, int[] actors, int[] scores, int[] alive, int[] participants, MatchStatistics statistics = null)
         {
             Revision = revision;
             Number = number;
@@ -46,6 +48,7 @@ namespace Shooter.Rounds
             Scores = scores;
             Alive = alive;
             Participants = participants;
+            Statistics = statistics ?? MatchStatistics.Empty(actors.Length);
         }
 
         public int ScoreOf(int actor)
@@ -55,7 +58,7 @@ namespace Shooter.Rounds
             return index < 0 ? 0 : Scores[index];
         }
 
-        public RoundState Advance(int now, int[] connected, int[] reportedDead, int countdownMs, int intermissionMs, bool allPrepared = true)
+        public RoundState Advance(int now, int[] connected, int[] reportedDead, int countdownMs, int intermissionMs, bool allPrepared = true, IReadOnlyDictionary<int, string> names = null, IReadOnlyDictionary<int, int> killers = null)
         {
             if (Phase == RoundPhase.MatchEnded)
             {
@@ -70,9 +73,15 @@ namespace Shooter.Rounds
 
             bool expired = unchecked(now - Deadline) >= 0;
 
+            int[] eliminated = Phase == RoundPhase.Playing ? Alive.Intersect(reportedDead).ToArray() : Array.Empty<int>();
+
+            MatchStatistics statistics = Statistics.Advance(Actors, actors, names, eliminated, killers, Participants);
+
+            bool rosterChanged = names != null && (!Actors.SequenceEqual(actors) || !Statistics.SameAs(statistics));
+
             RoundState Next(RoundPhase phase, int number, int deadline, int winner, int[] alive, int[] participants = null)
             {
-                return new RoundState(Revision + 1, number, phase, deadline, winner, actors, scores, alive, participants ?? Participants);
+                return new RoundState(Revision + 1, number, phase, deadline, winner, actors, scores, alive, participants ?? Participants, statistics);
             }
 
             switch (Phase)
@@ -82,7 +91,7 @@ namespace Shooter.Rounds
 
                     if (Phase == RoundPhase.RoundEnded && !expired)
                     {
-                        return null;
+                        return rosterChanged ? Next(Phase, Number, Deadline, Winner, Alive) : null;
                     }
 
                     if (connected.Length >= 2)
@@ -95,7 +104,7 @@ namespace Shooter.Rounds
                         return Next(RoundPhase.Waiting, Number, 0, 0, Array.Empty<int>(), Array.Empty<int>());
                     }
 
-                    return null;
+                    return rosterChanged ? Next(Phase, Number, Deadline, Winner, Alive) : null;
 
                 case RoundPhase.Countdown:
 
@@ -109,7 +118,7 @@ namespace Shooter.Rounds
                         return Next(RoundPhase.Playing, Number, 0, 0, remaining);
                     }
 
-                    return null;
+                    return rosterChanged ? Next(Phase, Number, Deadline, Winner, Alive) : null;
 
                 case RoundPhase.Playing:
 
@@ -117,9 +126,9 @@ namespace Shooter.Rounds
 
                     if (remaining.Length > 1)
                     {
-                        if (remaining.Length == Alive.Length)
+                        if (remaining.Length == Alive.Length && eliminated.Length == 0)
                         {
-                            return null;
+                            return rosterChanged ? Next(Phase, Number, Deadline, Winner, Alive) : null;
                         }
 
                         return Next(RoundPhase.Playing, Number, 0, 0, remaining);

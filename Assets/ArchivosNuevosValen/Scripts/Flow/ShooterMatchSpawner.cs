@@ -45,6 +45,7 @@ namespace Shooter.Flow
             switch (flow.Phase)
             {
                 case MatchFlowPhase.LoadingMap:
+                case MatchFlowPhase.InMatch:
                     PrepareMatch(flow);
                     break;
 
@@ -79,7 +80,10 @@ namespace Shooter.Flow
                 return;
             }
 
-            ConfirmPlayerReady(match);
+            if (!ShooterSceneFlow.HasAck(PhotonNetwork.LocalPlayer, ShooterSceneFlow.MapReadyKey, match) || !RoundManager.IsReady(PhotonNetwork.LocalPlayer))
+            {
+                ConfirmPlayerReady(match);
+            }
         }
 
         private void PrepareReconnect(ShooterSceneFlow flow)

@@ -16,6 +16,7 @@ namespace Shooter.UI
         [SerializeField] private RoundManager rounds;
         [SerializeField] private ShooterSession session;
         [SerializeField] private TMP_Text status;
+        [SerializeField] private TMP_Text countdown;
 
         private readonly StringBuilder text = new StringBuilder();
 
@@ -38,6 +39,7 @@ namespace Shooter.UI
 
             nextRefresh = Time.unscaledTime + RefreshInterval;
 
+            RefreshCountdown();
             RefreshStatus();
         }
 
@@ -61,7 +63,15 @@ namespace Shooter.UI
 
             text.Append("Round ").Append(rounds.RoundNumber).Append(" | ").Append(rounds.Phase);
 
-            AppendTimer();
+            if (rounds.Phase == RoundPhase.Countdown && rounds.SecondsRemaining <= 0f)
+            {
+                text.Append("\nWaiting for players");
+            }
+
+            if (!rounds.IsParticipant(PhotonNetwork.LocalPlayer.ActorNumber) && rounds.Phase != RoundPhase.MatchEnded)
+            {
+                text.Append("\nEsperando próxima ronda");
+            }
 
             text.Append("\nAlive: ").Append(rounds.AliveCount);
 
@@ -71,20 +81,22 @@ namespace Shooter.UI
             status.text = text.ToString();
         }
 
-        private void AppendTimer()
+        private void RefreshCountdown()
         {
-            RoundPhase phase = rounds.Phase;
-
-            if (phase != RoundPhase.Countdown && phase != RoundPhase.RoundEnded)
+            if (countdown == null)
             {
                 return;
             }
 
-            text.Append(" | ").Append(Mathf.CeilToInt(rounds.SecondsRemaining)).Append('s');
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
 
-            if (phase == RoundPhase.Countdown && rounds.SecondsRemaining <= 0f)
+            bool visible = PhotonNetwork.InRoom && rounds.HasState && (flow == null || flow.Phase == MatchFlowPhase.InMatch) && (rounds.Phase == RoundPhase.Countdown || rounds.Phase == RoundPhase.RoundEnded);
+
+            countdown.gameObject.SetActive(visible);
+
+            if (visible)
             {
-                text.Append("\nWaiting for players");
+                countdown.text = Mathf.CeilToInt(rounds.SecondsRemaining).ToString();
             }
         }
 

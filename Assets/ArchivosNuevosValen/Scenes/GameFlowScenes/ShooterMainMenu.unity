@@ -158,7 +158,7 @@ MonoBehaviour:
   reliableMode: 0
   encrypt: 0
   transmitEnabled: 1
-  samplingRate: 24000
+  samplingRate: 48000
   frameDuration: 40000
   bitrate: 30000
   sourceType: 0
@@ -494,8 +494,8 @@ MonoBehaviour:
   mapScenes:
   - FPS1
   roomName: Shootergame
-  gameVersion: shooter-flow-3
-  maxPlayers: 2
+  gameVersion: shooter-flow-4
+  maxPlayers: 8
   nickname: 
   useCombatHealth: 0
   lobbyCountdownSeconds: 5

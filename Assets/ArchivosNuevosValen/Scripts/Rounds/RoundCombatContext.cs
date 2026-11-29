@@ -28,6 +28,11 @@ namespace Shooter.Rounds
         // INTEGRATION: call from PlayerHealth on the Master Client.
         public static bool ReportElimination(int actor, int match, int round)
         {
+            return ReportElimination(actor, 0, match, round);
+        }
+
+        public static bool ReportElimination(int actor, int killer, int match, int round)
+        {
             if (!PhotonNetwork.IsMasterClient || !IsCurrentRound(match, round) || Phase != RoundPhase.Playing)
             {
                 return false;
@@ -43,7 +48,32 @@ namespace Shooter.Rounds
                 return false;
             }
 
-            return WriteAsMaster(GetDeadKey(actor), match, round);
+            if (killer != 0 && killer != actor && !RoundManager.Active.IsParticipant(killer))
+            {
+                return false;
+            }
+
+            Hashtable values = new Hashtable
+            {
+                { GetDeadKey(actor), new[] { match, round } },
+                { GetKillerKey(actor), new[] { match, round, killer == actor ? 0 : killer } }
+            };
+
+            return WriteAsMaster(values, match, round);
+        }
+
+        internal static bool TryGetKiller(int actor, int match, int round, out int killer)
+        {
+            killer = 0;
+
+            if (!PhotonNetwork.InRoom || !PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(GetKillerKey(actor), out object value) || value is not int[] token || token.Length != 3 || token[0] != match || token[1] != round || token[2] <= 0)
+            {
+                return false;
+            }
+
+            killer = token[2];
+
+            return true;
         }
 
         public static bool IsEliminated(int actor, int match, int round)
@@ -125,6 +155,11 @@ namespace Shooter.Rounds
 
         private static bool WriteAsMaster(string key, int match, int round)
         {
+            return WriteAsMaster(new Hashtable { { key, new[] { match, round } } }, match, round);
+        }
+
+        private static bool WriteAsMaster(Hashtable properties, int match, int round)
+        {
             if (!PhotonNetwork.IsMasterClient || !IsCurrentRound(match, round))
             {
                 return false;
@@ -145,11 +180,6 @@ namespace Shooter.Rounds
                 return false;
             }
 
-            Hashtable properties = new Hashtable
-            {
-                { key, new[] { match, round } }
-            };
-
             return PhotonNetwork.CurrentRoom.SetCustomProperties(properties, expected);
         }
 
@@ -166,6 +196,11 @@ namespace Shooter.Rounds
         private static string GetDeadKey(int actor)
         {
             return $"sh.eliminated.{actor}";
+        }
+
+        private static string GetKillerKey(int actor)
+        {
+            return $"sh.killer.{actor}";
         }
 
         private static string GetResetKey(int actor)

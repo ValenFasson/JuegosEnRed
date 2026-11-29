@@ -90,6 +90,8 @@ namespace Shooter.Flow
         private SceneLoadingOverlay loadingOverlay;
         private int displayedMatch = int.MinValue;
         private int priorFrameRate;
+        private AudioListener fallbackListener;
+        private AudioListener localListener;
 
         private string userId;
         private string reconnectRoom;
@@ -211,6 +213,11 @@ namespace Shooter.Flow
 
             loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
 
+            fallbackListener = gameObject.AddComponent<AudioListener>();
+            fallbackListener.enabled = false;
+
+            SceneManager.activeSceneChanged += OnActiveSceneChanged;
+
             priorRunInBackground = Application.runInBackground;
 
             Application.runInBackground = true;
@@ -219,6 +226,26 @@ namespace Shooter.Flow
             Application.targetFrameRate = 60;
 
             userId = Guid.NewGuid().ToString("N");
+        }
+
+        private void OnActiveSceneChanged(Scene previous, Scene current)
+        {
+            UpdateAudioListener();
+        }
+
+        internal void SetLocalListener(AudioListener listener)
+        {
+            localListener = listener;
+
+            UpdateAudioListener();
+        }
+
+        private void UpdateAudioListener()
+        {
+            if (fallbackListener != null)
+            {
+                fallbackListener.enabled = localListener == null && SceneManager.GetActiveScene().name != mainMenuScene;
+            }
         }
 
         private void Update()
@@ -617,7 +644,7 @@ namespace Shooter.Flow
             {
                 RoundManager rounds = RoundManager.Active;
 
-                if (rounds == null || rounds.Phase != RoundPhase.Playing)
+                if (rounds == null || !rounds.HasState || !HasAck(PhotonNetwork.LocalPlayer, MapReadyKey, state.MatchIndex) || !RoundManager.IsReady(PhotonNetwork.LocalPlayer) || (rounds.Phase == RoundPhase.Waiting))
                 {
                     loadingOverlay.SetVisible(true);
 
@@ -637,7 +664,7 @@ namespace Shooter.Flow
                 SetReservation(false);
             }
 
-            bool open = IsLobbyPhase(state.Phase) && !(state.Phase == MatchFlowPhase.LobbyCountdown && Expired(state));
+            bool open = (IsLobbyPhase(state.Phase) && !(state.Phase == MatchFlowPhase.LobbyCountdown && Expired(state))) || (state.Phase == MatchFlowPhase.InMatch && !HasReconnectPending() && RoundManager.Active != null && RoundManager.Active.Phase != RoundPhase.MatchEnded);
 
             if (PhotonNetwork.CurrentRoom.IsOpen != open)
             {
@@ -1239,6 +1266,13 @@ namespace Shooter.Flow
 
         public override void OnJoinRoomFailed(short code, string message)
         {
+            if (!rejoining && code == ErrorCode.GameFull)
+            {
+                ReturnAfterFailure("La sala está llena.");
+
+                return;
+            }
+
             if (rejoining && (code == ErrorCode.GameDoesNotExist || code == ErrorCode.JoinFailedWithRejoinerNotFound))
             {
                 ClearReconnect();
@@ -1320,6 +1354,8 @@ namespace Shooter.Flow
             }
 
             Active = null;
+
+            SceneManager.activeSceneChanged -= OnActiveSceneChanged;
 
             Application.runInBackground = priorRunInBackground;
             Application.targetFrameRate = priorFrameRate;

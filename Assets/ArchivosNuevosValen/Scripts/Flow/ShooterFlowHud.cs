@@ -15,6 +15,7 @@ namespace Shooter.Flow
         private const float RefreshInterval = 0.2f;
 
         [SerializeField] private TMP_Text status;
+        [SerializeField] private TMP_Text countdown;
         [SerializeField] private Button joinButton;
         [SerializeField] private Button leaveButton;
         [FormerlySerializedAs("toggleLeaveWithSpace")]
@@ -190,6 +191,7 @@ namespace Shooter.Flow
             }
 
             RefreshButtons(flow);
+            RefreshCountdown(flow);
             RefreshStatus(flow);
         }
 
@@ -388,6 +390,23 @@ namespace Shooter.Flow
             }
         }
 
+        private void RefreshCountdown(ShooterSceneFlow flow)
+        {
+            if (countdown == null)
+            {
+                return;
+            }
+
+            bool visible = PhotonNetwork.InRoom && flow.Phase == MatchFlowPhase.LobbyCountdown;
+
+            countdown.gameObject.SetActive(visible);
+
+            if (visible)
+            {
+                countdown.text = Mathf.CeilToInt(flow.SecondsRemaining).ToString();
+            }
+        }
+
         private void RefreshStatus(ShooterSceneFlow flow)
         {
             if (status == null)
@@ -410,7 +429,7 @@ namespace Shooter.Flow
             status.text = flow.Phase switch
             {
                 MatchFlowPhase.Lobby => $"Waiting for players ({count}/{flow.MaxPlayers}) - Minimum 2",
-                MatchFlowPhase.LobbyCountdown => $"Match starts in {seconds}s ({count}/{flow.MaxPlayers})",
+                MatchFlowPhase.LobbyCountdown => $"Players ({count}/{flow.MaxPlayers})",
                 MatchFlowPhase.LobbyCleanup => "Preparing match...",
                 MatchFlowPhase.LoadingMap => $"Loading {flow.TargetScene} ({seconds}s)",
                 MatchFlowPhase.InMatch => $"Match {flow.MatchIndex + 1} | {flow.TargetScene}",

@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Collections.Generic;
 using Photon.Pun;
 using Photon.Realtime;
 using Shooter.Flow;
@@ -49,6 +50,26 @@ namespace Shooter.Rounds
         public int RoundNumber => state?.Number ?? 0;
         public int WinnerActor => state?.Winner ?? 0;
         public int AliveCount => state?.Alive.Length ?? 0;
+
+        public bool IsParticipant(int actor) => state != null && Array.IndexOf(state.Participants, actor) >= 0;
+
+        public IEnumerable<MatchPlayerResult> Results
+        {
+            get
+            {
+                if (state == null)
+                {
+                    yield break;
+                }
+
+                RoundState snapshot = state;
+
+                for (int i = 0; i < snapshot.Actors.Length; i++)
+                {
+                    yield return new MatchPlayerResult(snapshot.Actors[i], snapshot.Statistics.Names[i], snapshot.Statistics.Kills[i], snapshot.Statistics.Deaths[i], snapshot.Scores[i]);
+                }
+            }
+        }
         public int SpawnCapacity => spawnPoints?.Length ?? 0;
 
         public bool HasValidSpawns => SpawnCapacity >= 2 && spawnPoints.All(point => point != null) && spawnPoints.Distinct().Count() == SpawnCapacity;
@@ -92,7 +113,22 @@ namespace Shooter.Rounds
 
             bool prepared = ArePlayersPrepared(connected);
 
-            RoundState next = state.Advance(PhotonNetwork.ServerTimestamp, actors, dead, countdownSeconds * 1000, intermissionSeconds * 1000, prepared);
+            Dictionary<int, string> names = connected.ToDictionary(player => player.ActorNumber, player => player.NickName);
+
+            Dictionary<int, int> killers = new Dictionary<int, int>();
+
+            if (useCombatHealth)
+            {
+                foreach (int victim in dead)
+                {
+                    if (RoundCombatContext.TryGetKiller(victim, RoundCombatContext.MatchIndex, RoundNumber, out int killer))
+                    {
+                        killers[victim] = killer;
+                    }
+                }
+            }
+
+            RoundState next = state.Advance(PhotonNetwork.ServerTimestamp, actors, dead, countdownSeconds * 1000, intermissionSeconds * 1000, prepared, names, killers);
 
             if (next != null)
             {
@@ -246,7 +282,7 @@ namespace Shooter.Rounds
 
         private static Hashtable Encode(RoundState value)
         {
-            object[] data = { value.Number, (int)value.Phase, value.Deadline, value.Winner, value.Actors, value.Scores, value.Alive, value.Participants };
+            object[] data = { value.Number, (int)value.Phase, value.Deadline, value.Winner, value.Actors, value.Scores, value.Alive, value.Participants, value.Statistics.Names, value.Statistics.Kills, value.Statistics.Deaths };
 
             return new Hashtable
             {
@@ -289,7 +325,7 @@ namespace Shooter.Rounds
                 return;
             }
 
-            if (!properties.TryGetValue(StateKey, out object raw) || raw is not object[] data || data.Length != 8)
+            if (!properties.TryGetValue(StateKey, out object raw) || raw is not object[] data || data.Length != 11)
             {
                 return;
             }
@@ -304,7 +340,12 @@ namespace Shooter.Rounds
                 return;
             }
 
-            if (actors.Length != scores.Length || !Enum.IsDefined(typeof(RoundPhase), phase))
+            if (data[8] is not string[] names || data[9] is not int[] kills || data[10] is not int[] deaths)
+            {
+                return;
+            }
+
+            if (actors.Length != scores.Length || actors.Length != names.Length || actors.Length != kills.Length || actors.Length != deaths.Length || !Enum.IsDefined(typeof(RoundPhase), phase))
             {
                 return;
             }
@@ -317,7 +358,7 @@ namespace Shooter.Rounds
             RoundPhase previousPhase = Phase;
             int previousNumber = RoundNumber;
 
-            state = new RoundState(revision, number, (RoundPhase)phase, deadline, winner, actors, scores, alive, participants);
+            state = new RoundState(revision, number, (RoundPhase)phase, deadline, winner, actors, scores, alive, participants, new MatchStatistics(names, kills, deaths));
 
             StateChanged?.Invoke();
 
