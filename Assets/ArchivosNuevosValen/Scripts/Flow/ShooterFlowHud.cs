@@ -2,6 +2,8 @@ using Photon.Pun;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 
 namespace Shooter.Flow
 {
@@ -12,8 +14,19 @@ namespace Shooter.Flow
         [SerializeField] private TMP_Text status;
         [SerializeField] private Button joinButton;
         [SerializeField] private Button leaveButton;
+        [SerializeField] private bool toggleLeaveWithSpace;
+
+        public static bool IsLeaveOpen { get; private set; }
 
         private float nextRefresh;
+
+        private void Awake()
+        {
+            if (toggleLeaveWithSpace && leaveButton != null)
+            {
+                leaveButton.gameObject.SetActive(false);
+            }
+        }
 
         private void OnEnable()
         {
@@ -30,6 +43,11 @@ namespace Shooter.Flow
 
         private void OnDisable()
         {
+            if (toggleLeaveWithSpace)
+            {
+                IsLeaveOpen = false;
+            }
+
             if (joinButton != null)
             {
                 joinButton.onClick.RemoveListener(Join);
@@ -43,6 +61,8 @@ namespace Shooter.Flow
 
         private void Update()
         {
+            UpdateLeaveMenu();
+
             if (Time.unscaledTime < nextRefresh)
             {
                 return;
@@ -59,6 +79,52 @@ namespace Shooter.Flow
 
             RefreshButtons(flow);
             RefreshStatus(flow);
+        }
+
+        private void UpdateLeaveMenu()
+        {
+            if (!toggleLeaveWithSpace || leaveButton == null)
+            {
+                return;
+            }
+
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+
+            if (flow == null || !flow.IsLobbyActive || SceneLoadingOverlay.IsVisible)
+            {
+                if (IsLeaveOpen)
+                {
+                    IsLeaveOpen = false;
+
+                    leaveButton.gameObject.SetActive(false);
+                }
+
+                return;
+            }
+
+            GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+
+            if (selected != null && selected.GetComponentInParent<TMP_InputField>() != null)
+            {
+                return;
+            }
+
+            if (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame)
+            {
+                return;
+            }
+
+            IsLeaveOpen = !IsLeaveOpen;
+
+            leaveButton.gameObject.SetActive(IsLeaveOpen);
+
+            if (!IsLeaveOpen && EventSystem.current != null)
+            {
+                EventSystem.current.SetSelectedGameObject(null);
+            }
+
+            Cursor.lockState = IsLeaveOpen ? CursorLockMode.None : CursorLockMode.Locked;
+            Cursor.visible = IsLeaveOpen;
         }
 
         public void Join()
@@ -107,6 +173,7 @@ namespace Shooter.Flow
             {
                 MatchFlowPhase.Lobby => $"Waiting for players ({count}/{flow.MaxPlayers}) - Minimum 2",
                 MatchFlowPhase.LobbyCountdown => $"Match starts in {seconds}s ({count}/{flow.MaxPlayers})",
+                MatchFlowPhase.LobbyCleanup => "Preparing match...",
                 MatchFlowPhase.LoadingMap => $"Loading {flow.TargetScene} ({seconds}s)",
                 MatchFlowPhase.InMatch => $"Match {flow.MatchIndex + 1} | {flow.TargetScene}",
                 MatchFlowPhase.Results => GetResultsStatus(flow, seconds),

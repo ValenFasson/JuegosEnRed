@@ -26,12 +26,13 @@ namespace Shooter.Chat
         [SerializeField] private TMP_Text history;
         [SerializeField] private ScrollRect historyScroll;
 
-        private readonly List<Message> messages = new List<Message>();
-        private readonly Dictionary<int, int> lastSequence = new Dictionary<int, int>();
+        private static readonly List<Message> messages = new List<Message>();
+        private static readonly Dictionary<int, int> lastSequence = new Dictionary<int, int>();
         private readonly StringBuilder builder = new StringBuilder();
 
-        private int sequence;
-        private float nextSend;
+        private static int sequence;
+        private static float nextSend;
+        private static Room sessionRoom;
         private bool editing;
 
         private CursorLockMode previousCursorLock;
@@ -73,6 +74,18 @@ namespace Shooter.Chat
             input.gameObject.SetActive(false);
         }
 
+        private void Start()
+        {
+            if (PhotonNetwork.InRoom && sessionRoom != PhotonNetwork.CurrentRoom)
+            {
+                ClearSession();
+
+                sessionRoom = PhotonNetwork.CurrentRoom;
+            }
+
+            Refresh();
+        }
+
         public override void OnEnable()
         {
             base.OnEnable();
@@ -101,6 +114,8 @@ namespace Shooter.Chat
         public override void OnJoinedRoom()
         {
             ResetChat();
+
+            sessionRoom = PhotonNetwork.CurrentRoom;
         }
 
         public override void OnLeftRoom()
@@ -120,7 +135,7 @@ namespace Shooter.Chat
                 return;
             }
 
-            if (!editing && Keyboard.current.tKey.wasPressedThisFrame)
+            if (!editing && Keyboard.current.tKey.wasPressedThisFrame && !Shooter.Flow.SceneLoadingOverlay.IsVisible && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen)
             {
                 OpenInput();
             }
@@ -295,11 +310,7 @@ namespace Shooter.Chat
 
         private void ResetChat()
         {
-            messages.Clear();
-            lastSequence.Clear();
-
-            sequence = 0;
-            nextSend = 0f;
+            ClearSession();
 
             if (editing)
             {
@@ -307,6 +318,17 @@ namespace Shooter.Chat
             }
 
             Refresh();
+        }
+
+        internal static void ClearSession()
+        {
+            messages.Clear();
+            lastSequence.Clear();
+
+            sequence = 0;
+            nextSend = 0f;
+
+            sessionRoom = null;
         }
 
         private void Refresh()

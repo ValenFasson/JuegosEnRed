@@ -105,14 +105,14 @@ namespace Shooter.UI
 
         private string GetConnectionStatus()
         {
-            if (session != null)
-            {
-                return session.Status;
-            }
-
             if (ShooterSceneFlow.Active != null)
             {
                 return ShooterSceneFlow.Active.Status;
+            }
+
+            if (session != null)
+            {
+                return session.Status;
             }
 
             return "Waiting";

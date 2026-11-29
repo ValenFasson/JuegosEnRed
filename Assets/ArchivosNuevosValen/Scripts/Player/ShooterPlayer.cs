@@ -1,6 +1,7 @@
 using System.Linq;
 using Photon.Pun;
 using Shooter.Rounds;
+using Shooter.Flow;
 using UnityEngine;
 
 namespace Shooter.Players
@@ -19,6 +20,7 @@ namespace Shooter.Players
         private RoundManager rounds;
 
         private bool local;
+        private bool lobby;
         private bool appliedPlay;
 
         private int spawnedRound = -1;
@@ -27,7 +29,9 @@ namespace Shooter.Players
         public bool IsInitialized { get; private set; }
 
         public bool IsLocal => local;
-        public bool CanControl => IsInitialized && local && rounds != null && rounds.CanLocalPlay;
+        public bool IsLobbyAvatar => lobby;
+
+        public bool CanControl => IsInitialized && local && (lobby ? ShooterSceneFlow.Active != null && ShooterSceneFlow.Active.IsLobbyActive : rounds != null && rounds.CanLocalPlay);
 
         public int RoundNumber => rounds != null ? rounds.RoundNumber : 0;
 
@@ -59,7 +63,9 @@ namespace Shooter.Players
         {
             local = PhotonNetwork.InRoom && photonView.IsMine && photonView.OwnerActorNr == PhotonNetwork.LocalPlayer.ActorNumber;
 
-            rounds = RoundManager.Active;
+            lobby = photonView.InstantiationData is object[] data && data.Length == 1 && data[0] is string mode && mode == ShooterLobbySpawner.AvatarMode;
+
+            rounds = lobby ? null : RoundManager.Active;
 
             if (!ValidateConfiguration())
             {
@@ -71,9 +77,21 @@ namespace Shooter.Players
 
             IsInitialized = true;
 
-            rounds.StateChanged += ApplyRound;
+            if (lobby)
+            {
+                SetPresentation(true);
 
-            ApplyRound();
+                if (local)
+                {
+                    SetMovement(CanControl);
+                }
+            }
+            else
+            {
+                rounds.StateChanged += ApplyRound;
+
+                ApplyRound();
+            }
 
             if (local)
             {
@@ -84,7 +102,22 @@ namespace Shooter.Players
 
         private void Update()
         {
-            if (!IsInitialized || rounds == null)
+            if (!IsInitialized)
+            {
+                return;
+            }
+
+            if (lobby)
+            {
+                if (local && appliedPlay != CanControl)
+                {
+                    SetMovement(CanControl);
+                }
+
+                return;
+            }
+
+            if (rounds == null)
             {
                 return;
             }
@@ -116,7 +149,7 @@ namespace Shooter.Players
 
         private bool ValidateConfiguration()
         {
-            if (rounds == null || lookPivot == null || playerCamera == null || audioListener == null)
+            if ((!lobby && rounds == null) || lookPivot == null || playerCamera == null || audioListener == null)
             {
                 Debug.LogError("Invalid ShooterPlayer configuration.", this);
 
@@ -274,6 +307,11 @@ namespace Shooter.Players
 
         public bool TryTestElimination()
         {
+            if (lobby)
+            {
+                return local && ShooterLobbySpawner.Active != null && ShooterLobbySpawner.Active.TryEliminate(this);
+            }
+
             return local && rounds != null && rounds.ReportLocalElimination();
         }
     }
