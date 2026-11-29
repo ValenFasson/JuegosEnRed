@@ -1,4 +1,5 @@
 using Photon.Pun;
+using Shooter.Chat;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -7,6 +8,7 @@ using UnityEngine.EventSystems;
 
 namespace Shooter.Flow
 {
+    [DefaultExecutionOrder(-100)]
     public sealed class ShooterFlowHud : MonoBehaviour
     {
         private const float RefreshInterval = 0.2f;
@@ -16,16 +18,36 @@ namespace Shooter.Flow
         [SerializeField] private Button leaveButton;
         [SerializeField] private bool toggleLeaveWithSpace;
 
+        [Header("Pause")]
+        [SerializeField] private GameObject pausePanel;
+        [SerializeField] private GameObject leavePanel;
+        [SerializeField] private GameObject areYouSurePanel;
+        [SerializeField] private Button requestLeaveButton;
+        [SerializeField] private Button cancelLeaveButton;
+
         public static bool IsLeaveOpen { get; private set; }
 
         private float nextRefresh;
 
+        private bool HasPauseConfiguration => pausePanel != null && leavePanel != null && areYouSurePanel != null && requestLeaveButton != null && leaveButton != null && cancelLeaveButton != null;
+
         private void Awake()
         {
-            if (toggleLeaveWithSpace && leaveButton != null)
+            if (!toggleLeaveWithSpace)
             {
-                leaveButton.gameObject.SetActive(false);
+                return;
             }
+
+            if (!HasPauseConfiguration)
+            {
+                Debug.LogError("Invalid pause menu configuration.", this);
+
+                toggleLeaveWithSpace = false;
+
+                return;
+            }
+
+            SetPauseOpen(false, false);
         }
 
         private void OnEnable()
@@ -39,15 +61,16 @@ namespace Shooter.Flow
             {
                 leaveButton.onClick.AddListener(Leave);
             }
+
+            if (toggleLeaveWithSpace)
+            {
+                requestLeaveButton.onClick.AddListener(RequestLeave);
+                cancelLeaveButton.onClick.AddListener(CancelLeave);
+            }
         }
 
         private void OnDisable()
         {
-            if (toggleLeaveWithSpace)
-            {
-                IsLeaveOpen = false;
-            }
-
             if (joinButton != null)
             {
                 joinButton.onClick.RemoveListener(Join);
@@ -56,6 +79,14 @@ namespace Shooter.Flow
             if (leaveButton != null)
             {
                 leaveButton.onClick.RemoveListener(Leave);
+            }
+
+            if (toggleLeaveWithSpace)
+            {
+                requestLeaveButton.onClick.RemoveListener(RequestLeave);
+                cancelLeaveButton.onClick.RemoveListener(CancelLeave);
+
+                SetPauseOpen(false, false);
             }
         }
 
@@ -83,48 +114,76 @@ namespace Shooter.Flow
 
         private void UpdateLeaveMenu()
         {
-            if (!toggleLeaveWithSpace || leaveButton == null)
+            if (!toggleLeaveWithSpace)
             {
                 return;
             }
 
             ShooterSceneFlow flow = ShooterSceneFlow.Active;
 
-            if (flow == null || !flow.IsLobbyActive || SceneLoadingOverlay.IsVisible)
+            if (!CanOpenPause(flow))
             {
                 if (IsLeaveOpen)
                 {
-                    IsLeaveOpen = false;
-
-                    leaveButton.gameObject.SetActive(false);
+                    SetPauseOpen(false, false);
                 }
 
                 return;
             }
 
-            GameObject selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-
-            if (selected != null && selected.GetComponentInParent<TMP_InputField>() != null)
+            if (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame || RoomTextChat.IsEditing)
             {
                 return;
             }
 
-            if (Keyboard.current == null || !Keyboard.current.spaceKey.wasPressedThisFrame)
+            SetPauseOpen(!IsLeaveOpen, true);
+        }
+
+        private static bool CanOpenPause(ShooterSceneFlow flow)
+        {
+            return flow != null && PhotonNetwork.InRoom && !flow.IsBusy && !SceneLoadingOverlay.IsVisible && (flow.IsLobbyActive || flow.CanRunRounds);
+        }
+
+        private void SetPauseOpen(bool open, bool updateCursor)
+        {
+            IsLeaveOpen = open;
+
+            SetConfirmation(false);
+
+            pausePanel.SetActive(open);
+
+            if (updateCursor)
             {
-                return;
+                Cursor.lockState = open ? CursorLockMode.None : CursorLockMode.Locked;
+                Cursor.visible = open;
             }
+        }
 
-            IsLeaveOpen = !IsLeaveOpen;
-
-            leaveButton.gameObject.SetActive(IsLeaveOpen);
-
-            if (!IsLeaveOpen && EventSystem.current != null)
+        private void SetConfirmation(bool confirming)
+        {
+            if (EventSystem.current != null)
             {
                 EventSystem.current.SetSelectedGameObject(null);
             }
 
-            Cursor.lockState = IsLeaveOpen ? CursorLockMode.None : CursorLockMode.Locked;
-            Cursor.visible = IsLeaveOpen;
+            leavePanel.SetActive(!confirming);
+            areYouSurePanel.SetActive(confirming);
+        }
+
+        private void RequestLeave()
+        {
+            if (IsLeaveOpen && CanOpenPause(ShooterSceneFlow.Active))
+            {
+                SetConfirmation(true);
+            }
+        }
+
+        private void CancelLeave()
+        {
+            if (IsLeaveOpen)
+            {
+                SetConfirmation(false);
+            }
         }
 
         public void Join()
@@ -134,7 +193,24 @@ namespace Shooter.Flow
 
         public void Leave()
         {
-            ShooterSceneFlow.Active?.LeaveToMenu();
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+
+            if (flow == null || flow.IsBusy)
+            {
+                return;
+            }
+
+            if (toggleLeaveWithSpace && (!IsLeaveOpen || !areYouSurePanel.activeInHierarchy || !CanOpenPause(flow)))
+            {
+                return;
+            }
+
+            flow.LeaveToMenu();
+
+            if (toggleLeaveWithSpace && flow.IsBusy)
+            {
+                SetPauseOpen(false, false);
+            }
         }
 
         private void RefreshButtons(ShooterSceneFlow flow)

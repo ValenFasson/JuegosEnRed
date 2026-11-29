@@ -20,7 +20,7 @@ namespace Shooter.Players
 
         private int lastRound = -1;
 
-        private bool CanMove => avatar.IsInitialized && avatar.CanControl && Cursor.lockState == CursorLockMode.Locked;
+        private bool CanMove => avatar.IsInitialized && avatar.CanControl && Cursor.lockState == CursorLockMode.Locked && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen && !Shooter.Chat.RoomTextChat.IsEditing;
 
         private void Awake()
         {

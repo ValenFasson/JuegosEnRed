@@ -93,7 +93,7 @@ namespace Shooter.Players
                 ApplyRound();
             }
 
-            if (local)
+            if (local && !ShooterFlowHud.IsLeaveOpen && !Shooter.Chat.RoomTextChat.IsEditing)
             {
                 Cursor.lockState = CursorLockMode.Locked;
                 Cursor.visible = false;

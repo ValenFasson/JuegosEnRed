@@ -35,6 +35,8 @@ namespace Shooter.Chat
         private static Room sessionRoom;
         private bool editing;
 
+        public static bool IsEditing { get; private set; }
+
         private CursorLockMode previousCursorLock;
         private bool previousCursorVisibility;
 
@@ -135,7 +137,14 @@ namespace Shooter.Chat
                 return;
             }
 
-            if (!editing && Keyboard.current.tKey.wasPressedThisFrame && !Shooter.Flow.SceneLoadingOverlay.IsVisible && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen)
+            if (editing && Shooter.Flow.SceneLoadingOverlay.IsVisible)
+            {
+                CloseInput();
+
+                return;
+            }
+
+            if (!editing && !Keyboard.current.spaceKey.wasPressedThisFrame && Keyboard.current.tKey.wasPressedThisFrame && !Shooter.Flow.SceneLoadingOverlay.IsVisible && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen)
             {
                 OpenInput();
             }
@@ -148,6 +157,7 @@ namespace Shooter.Chat
         private void OpenInput()
         {
             editing = true;
+            IsEditing = true;
 
             previousCursorLock = Cursor.lockState;
             previousCursorVisibility = Cursor.visible;
@@ -164,17 +174,28 @@ namespace Shooter.Chat
         private void CloseInput()
         {
             editing = false;
+            IsEditing = false;
 
             if (input != null)
             {
                 input.text = string.Empty;
 
                 input.DeactivateInputField();
+
+                UnityEngine.EventSystems.EventSystem eventSystem = UnityEngine.EventSystems.EventSystem.current;
+
+                if (eventSystem != null && eventSystem.currentSelectedGameObject != null && eventSystem.currentSelectedGameObject.transform.IsChildOf(input.transform))
+                {
+                    eventSystem.SetSelectedGameObject(null);
+                }
+
                 input.gameObject.SetActive(false);
             }
 
-            Cursor.lockState = PhotonNetwork.InRoom ? previousCursorLock : CursorLockMode.None;
-            Cursor.visible = !PhotonNetwork.InRoom || previousCursorVisibility;
+            bool restoreCursor = PhotonNetwork.InRoom && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen && !Shooter.Flow.SceneLoadingOverlay.IsVisible;
+
+            Cursor.lockState = restoreCursor ? previousCursorLock : CursorLockMode.None;
+            Cursor.visible = !restoreCursor || previousCursorVisibility;
         }
 
         private void Submit(string value)
