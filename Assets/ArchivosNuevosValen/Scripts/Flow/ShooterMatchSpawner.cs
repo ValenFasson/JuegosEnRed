@@ -67,6 +67,11 @@ namespace Shooter.Flow
 
         private void PrepareMatch(ShooterSceneFlow flow)
         {
+            if (flow.IsLocalRejoinPending)
+            {
+                return;
+            }
+
             int match = flow.MatchIndex;
 
             if (spawnedMatch != match)

@@ -50,8 +50,8 @@ namespace Shooter.Flow
         internal const string RejoinPendingKey = "sf.rejoinPending";
 
         private const string RoomTokenKey = "sf.roomToken";
-        private const int ReconnectSeconds = 90;
-        private const int ReservationMilliseconds = 120000;
+        private const int ReconnectSeconds = 30;
+        private const int ReservationMilliseconds = ReconnectSeconds * 1000;
 
         private const int MinimumPlayers = 2;
         private const int MaximumPlayers = 16;
@@ -73,13 +73,13 @@ namespace Shooter.Flow
 
         [Header("Room")]
         [SerializeField] private string roomName = "Valen-Shooter-Flow";
-        [SerializeField] private string gameVersion = "shooter-flow-1";
+        [SerializeField] private string gameVersion = "shooter-flow-7";
         [SerializeField] private int maxPlayers = 2;
         [SerializeField] private string nickname;
         [SerializeField] private bool useCombatHealth;
 
         [Header("Timing")]
-        [SerializeField] private int lobbyCountdownSeconds = 5;
+        [SerializeField] private int lobbyCountdownSeconds = 15;
         [SerializeField] private int resultsSeconds = 8;
         [SerializeField] private int loadTimeoutSeconds = 60;
 
@@ -143,11 +143,35 @@ namespace Shooter.Flow
 
         public bool MatchAborted => TryRead(out Snapshot state) && state.Aborted;
 
-        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene && !localRejoinPending && !HasReconnectPending();
+        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene && HasEnoughActivePlayers() && !IsLocalRejoinPending && !HasReconnectPending();
+
+        internal bool IsLocalRejoinPending => localRejoinPending || (PhotonNetwork.InRoom && IsRejoinPending(PhotonNetwork.LocalPlayer));
+
+        internal bool CanMoveWhileWaiting => !busy && !wantsMenu && TryRead(out Snapshot state) && IsStartedMatch(state.Phase) && (state.Phase != MatchFlowPhase.Reconnecting || !Expired(state)) && SceneManager.GetActiveScene().name == state.Scene && !HasEnoughActivePlayers() && !IsLocalRejoinPending && RoundManager.IsReady(PhotonNetwork.LocalPlayer) && HasAck(PhotonNetwork.LocalPlayer, MapReadyKey, state.MatchIndex);
 
         internal static bool IsRejoinPending(Player player)
         {
             return player.CustomProperties.TryGetValue(RejoinPendingKey, out object value) && value is bool pending && pending;
+        }
+
+        private static bool HasEnoughActivePlayers()
+        {
+            if (!PhotonNetwork.InRoom)
+            {
+                return false;
+            }
+
+            int activePlayers = 0;
+
+            foreach (Player player in PhotonNetwork.CurrentRoom.Players.Values)
+            {
+                if (!player.IsInactive && ++activePlayers >= MinimumPlayers)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private static bool HasReconnectPending()
@@ -563,6 +587,15 @@ namespace Shooter.Flow
 
             if (rejoining)
             {
+                if (Time.realtimeSinceStartup >= reconnectUntil)
+                {
+                    ClearReconnect();
+
+                    ReturnAfterFailure("El tiempo de reconexión terminó.");
+
+                    return;
+                }
+
                 if (!network.Rejoin(reconnectRoom))
                 {
                     ReturnAfterFailure("No se pudo solicitar la reconexión.");
@@ -649,7 +682,7 @@ namespace Shooter.Flow
 
             if (rejoining)
             {
-                if (!TryRead(out Snapshot state) || !IsStartedMatch(state.Phase) || (state.Phase == MatchFlowPhase.Reconnecting && Expired(state)) || state.MatchIndex != reconnectMatch || !PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomTokenKey, out object token) || !Equals(token, reconnectToken))
+                if (Time.realtimeSinceStartup >= reconnectUntil || !HasEnoughActivePlayers() || !TryRead(out Snapshot state) || !IsStartedMatch(state.Phase) || (state.Phase == MatchFlowPhase.Reconnecting && Expired(state)) || state.MatchIndex != reconnectMatch || !PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomTokenKey, out object token) || !Equals(token, reconnectToken))
                 {
                     ClearReconnect();
 
@@ -810,7 +843,9 @@ namespace Shooter.Flow
 
             if (state.Phase == MatchFlowPhase.Reconnecting)
             {
-                loadingOverlay.SetVisible(displayedMatch != state.MatchIndex);
+                bool ready = RoundManager.Active != null && RoundManager.Active.HasState && HasAck(PhotonNetwork.LocalPlayer, MapReadyKey, state.MatchIndex) && RoundManager.IsReady(PhotonNetwork.LocalPlayer) && !IsLocalRejoinPending;
+
+                loadingOverlay.SetVisible(!ready);
 
                 return;
             }
@@ -851,7 +886,9 @@ namespace Shooter.Flow
                 SetReservation(false);
             }
 
-            bool open = (IsLobbyPhase(state.Phase) && !(state.Phase == MatchFlowPhase.LobbyCountdown && Expired(state))) || (state.Phase == MatchFlowPhase.InMatch && !HasReconnectPending() && RoundManager.Active != null && RoundManager.Active.Phase != RoundPhase.MatchEnded);
+            bool waitingForReplacement = state.Phase == MatchFlowPhase.Reconnecting && !Expired(state) && !HasEnoughActivePlayers() && !HasReconnectPending();
+
+            bool open = (IsLobbyPhase(state.Phase) && !(state.Phase == MatchFlowPhase.LobbyCountdown && Expired(state))) || (state.Phase == MatchFlowPhase.InMatch && !HasReconnectPending() && RoundManager.Active != null && RoundManager.Active.Phase != RoundPhase.MatchEnded) || waitingForReplacement;
 
             if (PhotonNetwork.CurrentRoom.IsOpen != open)
             {
@@ -875,9 +912,9 @@ namespace Shooter.Flow
                 room.PlayerTtl = ttl;
             }
 
-            if (room.EmptyRoomTtl != ttl)
+            if (room.EmptyRoomTtl != 0)
             {
-                room.EmptyRoomTtl = ttl;
+                room.EmptyRoomTtl = 0;
             }
         }
 
@@ -1019,16 +1056,9 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (localRejoinPending || HasReconnectPending())
+            if (!enoughPlayers || IsLocalRejoinPending || HasReconnectPending())
             {
                 Commit(state, MatchFlowPhase.Reconnecting, state.MatchIndex, state.Scene, Deadline(ReconnectSeconds));
-
-                return;
-            }
-
-            if (!enoughPlayers)
-            {
-                Commit(state, MatchFlowPhase.Results, state.MatchIndex, state.Scene, Deadline(resultsSeconds), aborted: true);
             }
         }
 
@@ -1350,7 +1380,9 @@ namespace Shooter.Flow
             reconnectRegion = PhotonNetwork.CloudRegion;
             reconnectToken = roomToken;
             reconnectMatch = state.MatchIndex;
-            reconnectUntil = Time.realtimeSinceStartup + ReconnectSeconds;
+            float remaining = state.Phase == MatchFlowPhase.Reconnecting ? Mathf.Clamp(unchecked(state.Deadline - PhotonNetwork.ServerTimestamp) / 1000f, 0f, ReconnectSeconds) : ReconnectSeconds;
+
+            reconnectUntil = Time.realtimeSinceStartup + remaining;
         }
 
         private void ClearReconnect()
@@ -1371,7 +1403,12 @@ namespace Shooter.Flow
 
             RememberMatch();
 
-            bool reserve = !string.IsNullOrEmpty(reconnectRoom) && TryRead(out Snapshot state) && IsStartedMatch(state.Phase);
+            bool reserve = HasEnoughActivePlayers() && !string.IsNullOrEmpty(reconnectRoom) && TryRead(out Snapshot state) && IsStartedMatch(state.Phase) && (state.Phase != MatchFlowPhase.Reconnecting || !Expired(state));
+
+            if (!reserve)
+            {
+                ClearReconnect();
+            }
 
             BeginLeaving(reserve, "Leaving room");
         }
@@ -1496,6 +1533,10 @@ namespace Shooter.Flow
             if (rejoining && (code == ErrorCode.GameDoesNotExist || code == ErrorCode.JoinFailedWithRejoinerNotFound))
             {
                 ClearReconnect();
+
+                ReturnAfterFailure("La partida anterior ya no está disponible.");
+
+                return;
             }
 
             ReturnAfterFailure($"Join failed {code}: {message}");
