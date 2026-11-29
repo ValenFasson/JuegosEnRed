@@ -98,6 +98,7 @@ namespace Shooter.Flow
         private int reconnectMatch = -1;
         private float reconnectUntil;
         private bool rejoining;
+        private bool localRejoinPending;
 
         public string Nickname => nickname;
 
@@ -124,7 +125,7 @@ namespace Shooter.Flow
 
         public bool MatchAborted => TryRead(out Snapshot state) && state.Aborted;
 
-        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene && !HasReconnectPending();
+        public bool CanRunRounds => TryRead(out Snapshot state) && state.Phase == MatchFlowPhase.InMatch && SceneManager.GetActiveScene().name == state.Scene && !localRejoinPending && !HasReconnectPending();
 
         internal static bool IsRejoinPending(Player player)
         {
@@ -245,6 +246,11 @@ namespace Shooter.Flow
                 LeaveToMenu();
 
                 return;
+            }
+
+            if (state.Phase == MatchFlowPhase.Reconnecting)
+            {
+                localRejoinPending = false;
             }
 
             bool inTargetScene = SceneManager.GetActiveScene().name == state.Scene;
@@ -485,8 +491,8 @@ namespace Shooter.Flow
                 IsOpen = true,
                 IsVisible = true,
                 CleanupCacheOnLeave = true,
-                PlayerTtl = ReservationMilliseconds,
-                EmptyRoomTtl = ReservationMilliseconds,
+                PlayerTtl = 0,
+                EmptyRoomTtl = 0,
                 BroadcastPropsChangeToAll = true,
                 CustomRoomProperties = properties
             };
@@ -512,7 +518,7 @@ namespace Shooter.Flow
 
             if (rejoining)
             {
-                if (!TryRead(out Snapshot state) || !IsStartedMatch(state.Phase) || state.MatchIndex != reconnectMatch || !PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomTokenKey, out object token) || !Equals(token, reconnectToken))
+                if (!TryRead(out Snapshot state) || !IsStartedMatch(state.Phase) || (state.Phase == MatchFlowPhase.Reconnecting && Expired(state)) || state.MatchIndex != reconnectMatch || !PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoomTokenKey, out object token) || !Equals(token, reconnectToken))
                 {
                     ClearReconnect();
 
@@ -522,6 +528,8 @@ namespace Shooter.Flow
 
                     return;
                 }
+
+                localRejoinPending = true;
 
                 Hashtable properties = new Hashtable
                 {
@@ -624,6 +632,11 @@ namespace Shooter.Flow
 
         private void UpdateRoomAvailability(Snapshot state)
         {
+            if (IsLobbyPhase(state.Phase))
+            {
+                SetReservation(false);
+            }
+
             bool open = IsLobbyPhase(state.Phase) && !(state.Phase == MatchFlowPhase.LobbyCountdown && Expired(state));
 
             if (PhotonNetwork.CurrentRoom.IsOpen != open)
@@ -634,6 +647,23 @@ namespace Shooter.Flow
             if (PhotonNetwork.CurrentRoom.IsVisible != open)
             {
                 PhotonNetwork.CurrentRoom.IsVisible = open;
+            }
+        }
+
+        private static void SetReservation(bool enabled)
+        {
+            int ttl = enabled ? ReservationMilliseconds : 0;
+
+            Room room = PhotonNetwork.CurrentRoom;
+
+            if (room.PlayerTtl != ttl)
+            {
+                room.PlayerTtl = ttl;
+            }
+
+            if (room.EmptyRoomTtl != ttl)
+            {
+                room.EmptyRoomTtl = ttl;
             }
         }
 
@@ -745,6 +775,8 @@ namespace Shooter.Flow
 
             if (rounds != null && rounds.HasState && allReady)
             {
+                SetReservation(true);
+
                 Commit(state, MatchFlowPhase.InMatch, state.MatchIndex, state.Scene, 0);
 
                 return;
@@ -767,7 +799,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (HasReconnectPending())
+            if (localRejoinPending || HasReconnectPending())
             {
                 Commit(state, MatchFlowPhase.Reconnecting, state.MatchIndex, state.Scene, Deadline(ReconnectSeconds));
 
@@ -1179,6 +1211,7 @@ namespace Shooter.Flow
             busy = false;
             wantsMenu = false;
             rejoining = false;
+            localRejoinPending = false;
 
             PhotonNetwork.AutomaticallySyncScene = false;
 

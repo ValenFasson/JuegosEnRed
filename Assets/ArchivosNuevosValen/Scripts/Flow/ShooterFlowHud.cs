@@ -76,6 +76,11 @@ namespace Shooter.Flow
 
         private void OnEnable()
         {
+            if (nameInput != null)
+            {
+                nameInput.onSubmit.AddListener(SubmitName);
+            }
+
             if (confirmNameButton != null)
             {
                 confirmNameButton.onClick.AddListener(ConfirmName);
@@ -135,12 +140,29 @@ namespace Shooter.Flow
                 leaveButton.onClick.RemoveListener(Leave);
             }
 
+            if (nameInput != null)
+            {
+                nameInput.onSubmit.RemoveListener(SubmitName);
+            }
+
             if (toggleLeaveWithEscape)
             {
-                requestLeaveButton.onClick.RemoveListener(RequestLeave);
-                cancelLeaveButton.onClick.RemoveListener(CancelLeave);
+                IsLeaveOpen = false;
 
-                SetPauseOpen(false, false);
+                if (requestLeaveButton != null)
+                {
+                    requestLeaveButton.onClick.RemoveListener(RequestLeave);
+                }
+
+                if (cancelLeaveButton != null)
+                {
+                    cancelLeaveButton.onClick.RemoveListener(CancelLeave);
+                }
+
+                if (pausePanel != null)
+                {
+                    pausePanel.SetActive(false);
+                }
             }
         }
 
@@ -209,7 +231,10 @@ namespace Shooter.Flow
 
             SetConfirmation(false);
 
-            pausePanel.SetActive(open);
+            if (pausePanel != null)
+            {
+                pausePanel.SetActive(open);
+            }
 
             if (updateCursor)
             {
@@ -225,8 +250,15 @@ namespace Shooter.Flow
                 EventSystem.current.SetSelectedGameObject(null);
             }
 
-            leavePanel.SetActive(!confirming);
-            areYouSurePanel.SetActive(confirming);
+            if (leavePanel != null)
+            {
+                leavePanel.SetActive(!confirming);
+            }
+
+            if (areYouSurePanel != null)
+            {
+                areYouSurePanel.SetActive(confirming);
+            }
         }
 
         private void RequestLeave()
@@ -262,11 +294,16 @@ namespace Shooter.Flow
             nameInput.ActivateInputField();
         }
 
+        private void SubmitName(string value)
+        {
+            ConfirmName();
+        }
+
         private void ConfirmName()
         {
             ShooterSceneFlow flow = ShooterSceneFlow.Active;
 
-            if (flow == null || flow.IsBusy || nameInput == null)
+            if (flow == null || flow.IsBusy || nameInput == null || namePanel == null || !namePanel.activeSelf || string.IsNullOrWhiteSpace(nameInput.text))
             {
                 return;
             }
@@ -311,7 +348,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (toggleLeaveWithEscape && (!IsLeaveOpen || !areYouSurePanel.activeInHierarchy || !CanOpenPause(flow)))
+            if (toggleLeaveWithEscape && (!IsLeaveOpen || (areYouSurePanel == null || !areYouSurePanel.activeInHierarchy) || !CanOpenPause(flow)))
             {
                 return;
             }

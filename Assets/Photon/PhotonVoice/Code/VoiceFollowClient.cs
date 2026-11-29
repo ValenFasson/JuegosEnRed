@@ -152,7 +152,7 @@ namespace Photon.Voice
                 }
 
                 // TODO test rejoins and maybe add more cases we could recover
-                if (this.Client.DisconnectedCause == DisconnectCause.ClientTimeout)
+                if (LeaderInRoom && this.Client.DisconnectedCause == DisconnectCause.ClientTimeout)
                 {
                     bool result = this.Client.ReconnectAndRejoin();
                     if (result)
@@ -243,7 +243,7 @@ namespace Photon.Voice
                 if (!LeaderInRoom || LeaderOfflineMode)
                 {
                     // voice client always disconnects for Leader's offline mode
-                    if (this.Client.InRoom && this.Client.Server == ServerConnection.GameServer)
+                    if (this.Client.InRoom && this.Client.CurrentRoom != null && this.Client.Server == ServerConnection.GameServer)
                     {
                         // this.Client.Disconnect();
                         // Remove the player from the room to avoid an error when reconnecting without rejoining with the same UserId
