@@ -24,6 +24,7 @@ namespace Shooter.Flow
         [Header("Main Menu")]
         [SerializeField] private GameObject namePanel;
         [SerializeField] private TMP_InputField nameInput;
+        [SerializeField] private TMP_InputField roomInput;
         [SerializeField] private Button confirmNameButton;
         [SerializeField] private Button cancelNameButton;
         [SerializeField] private Button reconnectButton;
@@ -50,6 +51,11 @@ namespace Shooter.Flow
                 if (nameInput != null)
                 {
                     nameInput.characterLimit = 24;
+                }
+
+                if (roomInput != null)
+                {
+                    roomInput.characterLimit = 32;
                 }
             }
 
@@ -224,7 +230,7 @@ namespace Shooter.Flow
 
         private static bool CanOpenPause(ShooterSceneFlow flow)
         {
-            return flow != null && PhotonNetwork.InRoom && !flow.IsBusy && !SceneLoadingOverlay.IsVisible && (flow.IsLobbyActive || flow.CanRunRounds || flow.Phase == MatchFlowPhase.Reconnecting);
+            return flow != null && flow.CanRequestLeave && !SceneLoadingOverlay.IsVisible;
         }
 
         private void SetPauseOpen(bool open, bool updateCursor)
@@ -292,6 +298,11 @@ namespace Shooter.Flow
 
             nameInput.text = flow.Nickname ?? string.Empty;
 
+            if (roomInput != null)
+            {
+                roomInput.text = flow.DefaultRoomName;
+            }
+
             nameInput.Select();
             nameInput.ActivateInputField();
         }
@@ -310,7 +321,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            flow.ConnectAndJoin(nameInput.text);
+            flow.ConnectAndJoin(nameInput.text, roomInput != null ? roomInput.text : null);
 
             if (flow.IsBusy)
             {
@@ -323,6 +334,11 @@ namespace Shooter.Flow
             if (nameInput != null)
             {
                 nameInput.DeactivateInputField();
+            }
+
+            if (roomInput != null)
+            {
+                roomInput.DeactivateInputField();
             }
 
             if (namePanel != null)
@@ -350,7 +366,12 @@ namespace Shooter.Flow
                 return;
             }
 
-            if (toggleLeaveWithEscape && (!IsLeaveOpen || (areYouSurePanel == null || !areYouSurePanel.activeInHierarchy) || !CanOpenPause(flow)))
+            if (toggleLeaveWithEscape && (!IsLeaveOpen || areYouSurePanel == null || !areYouSurePanel.activeInHierarchy))
+            {
+                return;
+            }
+
+            if (!PhotonNetwork.InRoom)
             {
                 return;
             }
@@ -441,6 +462,7 @@ namespace Shooter.Flow
 
             if (flow.IsLobbyActive)
             {
+                status.text += $"\nPing: {PhotonNetwork.GetPing()} ms";
                 foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
                 {
                     if (!player.IsInactive)

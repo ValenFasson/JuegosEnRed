@@ -25,6 +25,7 @@ namespace Shooter.Chat
         [SerializeField] private TMP_InputField input;
         [SerializeField] private TMP_Text history;
         [SerializeField] private ScrollRect historyScroll;
+        [SerializeField] private GameObject chatPanel;
 
         private static readonly List<Message> messages = new List<Message>();
         private static readonly Dictionary<int, int> lastSequence = new Dictionary<int, int>();
@@ -63,6 +64,16 @@ namespace Shooter.Chat
             if (history != null)
             {
                 history.richText = false;
+            }
+
+            if (chatPanel == null && historyScroll != null)
+            {
+                chatPanel = historyScroll.gameObject;
+            }
+
+            if (chatPanel != null)
+            {
+                chatPanel.SetActive(false);
             }
 
             if (input == null)
@@ -137,7 +148,7 @@ namespace Shooter.Chat
                 return;
             }
 
-            if (editing && Shooter.Flow.SceneLoadingOverlay.IsVisible)
+            if (editing && (Shooter.Flow.SceneLoadingOverlay.IsVisible || Shooter.Flow.ShooterSceneFlow.Active != null && Shooter.Flow.ShooterSceneFlow.Active.IsBusy))
             {
                 CloseInput();
 
@@ -165,7 +176,14 @@ namespace Shooter.Chat
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
 
+            if (chatPanel != null)
+            {
+                chatPanel.SetActive(true);
+            }
+
             input.gameObject.SetActive(true);
+
+            Refresh();
 
             input.Select();
             input.ActivateInputField();
@@ -190,6 +208,11 @@ namespace Shooter.Chat
                 }
 
                 input.gameObject.SetActive(false);
+            }
+
+            if (chatPanel != null)
+            {
+                chatPanel.SetActive(false);
             }
 
             bool restoreCursor = PhotonNetwork.InRoom && !Shooter.Flow.ShooterFlowHud.IsLeaveOpen && !Shooter.Flow.SceneLoadingOverlay.IsVisible;
@@ -346,7 +369,6 @@ namespace Shooter.Chat
             messages.Clear();
             lastSequence.Clear();
 
-            sequence = 0;
             nextSend = 0f;
 
             sessionRoom = null;
@@ -354,7 +376,7 @@ namespace Shooter.Chat
 
         private void Refresh()
         {
-            if (history == null)
+            if (history == null || !editing)
             {
                 return;
             }

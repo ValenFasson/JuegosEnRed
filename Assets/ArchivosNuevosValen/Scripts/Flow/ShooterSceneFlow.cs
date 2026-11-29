@@ -4,6 +4,7 @@ using System.Linq;
 using Photon.Pun;
 using Photon.Realtime;
 using Shooter.Rounds;
+using Shooter.Networking;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using Hashtable = ExitGames.Client.Photon.Hashtable;
@@ -35,6 +36,7 @@ namespace Shooter.Flow
     }
 
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(PhotonShooterNetworkProvider))]
     public sealed class ShooterSceneFlow : MonoBehaviourPunCallbacks
     {
         private const string RevisionKey = "sf.rev";
@@ -81,6 +83,8 @@ namespace Shooter.Flow
         [SerializeField] private int resultsSeconds = 8;
         [SerializeField] private int loadTimeoutSeconds = 60;
 
+        private IShooterNetworkProvider network;
+
         private bool busy;
         private bool wantsMenu;
         private bool quitting;
@@ -101,8 +105,15 @@ namespace Shooter.Flow
         private float reconnectUntil;
         private bool rejoining;
         private bool localRejoinPending;
+        private bool leaveSent;
+        private bool reserveOnLeave;
+        private float leaveDeadline;
+        private string selectedRoom;
 
         public string Nickname => nickname;
+        public string DefaultRoomName => roomName;
+
+        public bool CanRequestLeave => !busy && !wantsMenu && PhotonNetwork.InRoom && SceneManager.GetActiveScene().name == TargetScene;
 
         public bool CanReconnect => !busy && !PhotonNetwork.InRoom && !string.IsNullOrEmpty(reconnectRoom) && Time.realtimeSinceStartup < reconnectUntil;
 
@@ -209,6 +220,8 @@ namespace Shooter.Flow
 
             Active = this;
 
+            network = GetComponent<PhotonShooterNetworkProvider>();
+
             DontDestroyOnLoad(gameObject);
 
             loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
@@ -226,6 +239,38 @@ namespace Shooter.Flow
             Application.targetFrameRate = 60;
 
             userId = Guid.NewGuid().ToString("N");
+        }
+
+        public override void OnEnable()
+        {
+            base.OnEnable();
+
+            if (network == null)
+            {
+                return;
+            }
+
+            network.ConnectedToMaster += HandleConnectedToMaster;
+            network.JoinedRoom += HandleJoinedRoom;
+            network.JoinFailed += HandleJoinFailed;
+            network.CreateFailed += HandleCreateFailed;
+            network.LeftRoom += HandleLeftRoom;
+            network.Disconnected += HandleDisconnected;
+        }
+
+        public override void OnDisable()
+        {
+            if (network != null)
+            {
+                network.ConnectedToMaster -= HandleConnectedToMaster;
+                network.JoinedRoom -= HandleJoinedRoom;
+                network.JoinFailed -= HandleJoinFailed;
+                network.CreateFailed -= HandleCreateFailed;
+                network.LeftRoom -= HandleLeftRoom;
+                network.Disconnected -= HandleDisconnected;
+            }
+
+            base.OnDisable();
         }
 
         private void OnActiveSceneChanged(Scene previous, Scene current)
@@ -250,6 +295,13 @@ namespace Shooter.Flow
 
         private void Update()
         {
+            if (wantsMenu)
+            {
+                ContinueLeaving();
+
+                return;
+            }
+
             RefreshLoadingOverlay();
 
             RememberMatch();
@@ -308,10 +360,10 @@ namespace Shooter.Flow
 
         public void ConnectAndJoin()
         {
-            ConnectAndJoin(nickname);
+            ConnectAndJoin(nickname, roomName);
         }
 
-        public void ConnectAndJoin(string playerName)
+        public void ConnectAndJoin(string playerName, string requestedRoom = null)
         {
             if (Active != this || busy || PhotonNetwork.InRoom)
             {
@@ -346,7 +398,17 @@ namespace Shooter.Flow
                 return;
             }
 
+            string room = string.IsNullOrWhiteSpace(requestedRoom) ? roomName : requestedRoom.Trim();
+
+            if (room.Length > 32 || room.Any(char.IsControl))
+            {
+                SetError("Ingresá una sala de hasta 32 caracteres.");
+
+                return;
+            }
+
             nickname = value;
+            selectedRoom = room;
 
             ClearReconnect();
 
@@ -393,7 +455,7 @@ namespace Shooter.Flow
 
             loadingOverlay.SetVisible(true);
 
-            if (!PhotonNetwork.ConnectUsingSettings(settings))
+            if (!network.Connect(settings))
             {
                 PhotonNetwork.AutomaticallySyncScene = false;
 
@@ -448,11 +510,11 @@ namespace Shooter.Flow
             return true;
         }
 
-        public override void OnConnectedToMaster()
+        private void HandleConnectedToMaster()
         {
             if (wantsMenu)
             {
-                DisconnectOrOpenMenu();
+                ContinueLeaving();
 
                 return;
             }
@@ -464,7 +526,7 @@ namespace Shooter.Flow
 
             if (rejoining)
             {
-                if (!PhotonNetwork.RejoinRoom(reconnectRoom))
+                if (!network.Rejoin(reconnectRoom))
                 {
                     ReturnAfterFailure("No se pudo solicitar la reconexión.");
                 }
@@ -524,16 +586,21 @@ namespace Shooter.Flow
                 CustomRoomProperties = properties
             };
 
-            Status = $"Joining {roomName}";
+            Status = $"Joining {selectedRoom}";
 
-            if (!PhotonNetwork.JoinOrCreateRoom(roomName, options, TypedLobby.Default))
+            if (!network.JoinOrCreate(selectedRoom, options))
             {
                 ReturnAfterFailure("Room request failed.");
             }
         }
 
-        public override void OnJoinedRoom()
+        private void HandleJoinedRoom()
         {
+            if (wantsMenu)
+            {
+                return;
+            }
+
             Status = $"In room {PhotonNetwork.CurrentRoom.Name}";
 
             if (!ValidateRoom())
@@ -1180,51 +1247,73 @@ namespace Shooter.Flow
 
             bool reserve = !string.IsNullOrEmpty(reconnectRoom) && TryRead(out Snapshot state) && IsStartedMatch(state.Phase);
 
+            BeginLeaving(reserve, "Leaving room");
+        }
+
+        private void BeginLeaving(bool reserve, string message)
+        {
             wantsMenu = true;
             busy = true;
 
-            Status = "Leaving room";
+            reserveOnLeave = reserve;
+            leaveSent = false;
+            leaveDeadline = Time.realtimeSinceStartup + 10f;
 
-            if (PhotonNetwork.InRoom && PhotonNetwork.NetworkingClient.Server == ServerConnection.GameServer && PhotonNetwork.CurrentRoom != null)
+            Status = message;
+
+            PhotonNetwork.AutomaticallySyncScene = false;
+
+            UnlockCursor();
+
+            ContinueLeaving();
+        }
+
+        private void ContinueLeaving()
+        {
+            if (!wantsMenu || network == null || !PhotonNetwork.IsMessageQueueRunning)
             {
-                if (PhotonNetwork.LeaveRoom(reserve))
+                return;
+            }
+
+            ClientState state = network.State;
+
+            if (state == ClientState.Disconnected || state == ClientState.PeerCreated)
+            {
+                OpenMenu();
+
+                return;
+            }
+
+            if (state == ClientState.Disconnecting)
+            {
+                return;
+            }
+
+            bool expired = Time.realtimeSinceStartup >= leaveDeadline;
+
+            if (state == ClientState.Joined && !leaveSent && !expired)
+            {
+                leaveSent = network.Leave(reserveOnLeave);
+
+                if (leaveSent)
                 {
                     return;
                 }
             }
 
-            DisconnectOrOpenMenu();
-        }
-
-        private void DisconnectOrOpenMenu()
-        {
-            ClientState state = PhotonNetwork.NetworkClientState;
-
-            if (state == ClientState.Disconnecting || state == ClientState.DisconnectingFromGameServer || state == ClientState.Leaving)
+            if (!expired && (state == ClientState.Leaving || state == ClientState.DisconnectingFromGameServer || state == ClientState.ConnectingToMasterServer || state == ClientState.Authenticating))
             {
                 return;
             }
 
-            if (PhotonNetwork.IsConnected)
-            {
-                PhotonNetwork.Disconnect();
-
-                return;
-            }
-
-            OpenMenu();
+            network.Disconnect();
         }
 
         private void ReturnAfterFailure(string message)
         {
-            Status = message;
-
             Debug.LogWarning(message, this);
 
-            wantsMenu = true;
-            busy = true;
-
-            DisconnectOrOpenMenu();
+            BeginLeaving(false, message);
         }
 
         private void OpenMenu()
@@ -1239,6 +1328,8 @@ namespace Shooter.Flow
             wantsMenu = false;
             rejoining = false;
             localRejoinPending = false;
+            leaveSent = false;
+            reserveOnLeave = false;
 
             PhotonNetwork.AutomaticallySyncScene = false;
 
@@ -1264,7 +1355,7 @@ namespace Shooter.Flow
             Debug.LogWarning(message, this);
         }
 
-        public override void OnJoinRoomFailed(short code, string message)
+        private void HandleJoinFailed(short code, string message)
         {
             if (!rejoining && code == ErrorCode.GameFull)
             {
@@ -1281,12 +1372,12 @@ namespace Shooter.Flow
             ReturnAfterFailure($"Join failed {code}: {message}");
         }
 
-        public override void OnCreateRoomFailed(short code, string message)
+        private void HandleCreateFailed(short code, string message)
         {
             ReturnAfterFailure($"Create failed {code}: {message}");
         }
 
-        public override void OnLeftRoom()
+        private void HandleLeftRoom()
         {
             if (!wantsMenu)
             {
@@ -1294,10 +1385,13 @@ namespace Shooter.Flow
 
                 wantsMenu = true;
                 busy = true;
+                leaveDeadline = Time.realtimeSinceStartup + 10f;
             }
+
+            PhotonNetwork.AutomaticallySyncScene = false;
         }
 
-        public override void OnDisconnected(DisconnectCause cause)
+        private void HandleDisconnected(DisconnectCause cause)
         {
             if (quitting)
             {

@@ -85,6 +85,7 @@ namespace Shooter.UI
 
             text.Append("\nAlive: ").Append(rounds.AliveCount);
             text.Append("\nConnected: ").Append(connected);
+            text.Append("\nPing: ").Append(PhotonNetwork.GetPing()).Append(" ms");
 
             AppendWinner();
             AppendScores();

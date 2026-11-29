@@ -1138,7 +1138,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &234592387
 RectTransform:
   m_ObjectHideFlags: 0
@@ -1532,7 +1532,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &251431632
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1653,6 +1653,7 @@ MonoBehaviour:
   input: {fileID: 234592390}
   history: {fileID: 32923783}
   historyScroll: {fileID: 251431632}
+  chatPanel: {fileID: 251431631}
 --- !u!4 &255277317
 Transform:
   m_ObjectHideFlags: 0
@@ -2603,8 +2604,8 @@ RectTransform:
   - {fileID: 251431633}
   - {fileID: 234592387}
   - {fileID: 830000000001}
-  - {fileID: 810000000000}
   - {fileID: 830000000005}
+  - {fileID: 810000000000}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
