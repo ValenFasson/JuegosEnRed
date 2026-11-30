@@ -520,6 +520,10 @@ MonoBehaviour:
     m_Localized: The match is starting!
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000011
+    m_Localized: Music volume
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

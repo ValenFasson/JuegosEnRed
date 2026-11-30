@@ -49,6 +49,12 @@ namespace Shooter.Flow
         private void Awake()
         {
             BindMainMenuLocalizedText();
+            if (leavePanel != null)
+            {
+                Shooter.UI.ShooterMusicVolumeControl volumeControl =
+                    gameObject.AddComponent<Shooter.UI.ShooterMusicVolumeControl>();
+                volumeControl.Initialize(leavePanel.transform);
+            }
             if (status != null)
             {
                 lobbyAvatars = gameObject.AddComponent<ShooterLobbyAvatars>();

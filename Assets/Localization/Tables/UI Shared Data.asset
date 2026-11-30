@@ -491,6 +491,10 @@ MonoBehaviour:
     m_Key: MatchStarting
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000011
+    m_Key: MusicVolume
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

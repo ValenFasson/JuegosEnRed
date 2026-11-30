@@ -520,6 +520,10 @@ MonoBehaviour:
     m_Localized: ¡Empieza la partida!
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000011
+    m_Localized: Volumen de música
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

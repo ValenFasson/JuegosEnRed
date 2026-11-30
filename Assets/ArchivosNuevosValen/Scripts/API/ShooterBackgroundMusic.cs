@@ -10,6 +10,8 @@ using Hashtable = ExitGames.Client.Photon.Hashtable;
 // El Master comparte la pista y el reloj; cada cliente la descarga desde Wikimedia.
 public sealed class ShooterBackgroundMusic : MonoBehaviour
 {
+    private const string VolumePreferenceKey = "shooter.music.volume";
+    private const float DefaultMusicVolume = 0.12f;
     private enum MusicContext { None, Lobby, Match }
 
     [Serializable] private sealed class Response { public Query query; }
@@ -34,13 +36,30 @@ public sealed class ShooterBackgroundMusic : MonoBehaviour
     private double startTime;
     private float nextProposal;
 
+    public static ShooterBackgroundMusic Instance { get; private set; }
+    public static float UserVolume => Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePreferenceKey, 1f));
+
+    public static void SetUserVolume(float volume)
+    {
+        PlayerPrefs.SetFloat(VolumePreferenceKey, Mathf.Clamp01(volume));
+        if (Instance != null)
+            Instance.ApplyVolume();
+    }
+
     private void Awake()
     {
+        Instance = this;
         source = gameObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.loop = true;
         source.spatialBlend = 0f;
-        source.volume = 0.12f;
+        ApplyVolume();
+    }
+
+    private void ApplyVolume()
+    {
+        if (source != null)
+            source.volume = DefaultMusicVolume * UserVolume;
     }
 
     private void Update()
@@ -187,5 +206,6 @@ public sealed class ShooterBackgroundMusic : MonoBehaviour
     {
         if (source != null) source.Stop();
         if (downloadedClip != null) Destroy(downloadedClip);
+        if (Instance == this) Instance = null;
     }
 }
