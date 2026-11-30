@@ -394,6 +394,15 @@ namespace Shooter.Flow
             }
         }
 
+        public void QuitGame()
+        {
+            Application.Quit();
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#endif
+        }
+
         private void RefreshButtons(ShooterSceneFlow flow)
         {
             bool inRoom = PhotonNetwork.InRoom;
