@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using Photon.Pun;
@@ -5,6 +7,8 @@ using Shooter.Flow;
 using Shooter.Rounds;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.UI;
 
 namespace Shooter.UI
 {
@@ -21,6 +25,8 @@ namespace Shooter.UI
         [SerializeField] private TMP_Text footer;
 
         private float nextRefresh;
+        private readonly List<GameObject> avatarIcons = new List<GameObject>();
+        private readonly List<Texture2D> avatarTextures = new List<Texture2D>();
 
         private void Awake()
         {
@@ -57,6 +63,7 @@ namespace Shooter.UI
 
             if (changed)
             {
+                if (!visible) ClearAvatars();
                 panel.SetActive(visible);
             }
 
@@ -89,10 +96,12 @@ namespace Shooter.UI
             StringBuilder wins = new StringBuilder("Puntos\n");
 
             MatchPlayerResult[] entries = rounds.Results.OrderByDescending(item => item.Score).ThenByDescending(item => item.Kills).ThenBy(item => item.Actor).ToArray();
+            var avatarPositions = new List<int>();
 
             foreach (MatchPlayerResult item in entries)
             {
-                names.Append(item.Actor).Append("  ").AppendLine(item.Name ?? $"Player {item.Actor}");
+                avatarPositions.Add(names.Length);
+                names.Append("      ").Append(item.Actor).Append("  ").AppendLine(item.Name ?? $"Player {item.Actor}");
                 killCounts.AppendLine(item.Kills.ToString());
                 deathCounts.AppendLine(item.Deaths.ToString());
                 wins.AppendLine(item.Score.ToString());
@@ -128,6 +137,67 @@ namespace Shooter.UI
                     column.fontSize = fontSize;
                 }
             }
+            ShowAvatars(entries, avatarPositions);
         }
+
+        private void ShowAvatars(MatchPlayerResult[] entries, List<int> positions)
+        {
+            ClearAvatars();
+            if (players == null || PhotonNetwork.CurrentRoom == null) return;
+            players.ForceMeshUpdate();
+            RectTransform textRect = players.rectTransform;
+            float top = textRect.rect.height * (1f - textRect.pivot.y);
+            for (int i = 0; i < entries.Length; i++)
+            {
+                int charIndex = -1;
+                for (int j = 0; j < players.textInfo.characterCount; j++)
+                {
+                    if (players.textInfo.characterInfo[j].index >= positions[i]) { charIndex = j; break; }
+                }
+                if (charIndex < 0) continue;
+                TMP_CharacterInfo character = players.textInfo.characterInfo[charIndex];
+                TMP_LineInfo line = players.textInfo.lineInfo[character.lineNumber];
+                float size = Mathf.Clamp((line.ascender - line.descender) * 0.8f, 12f, 28f);
+                GameObject obj = new GameObject("Avatar resultado", typeof(RectTransform), typeof(RawImage));
+                obj.transform.SetParent(players.transform, false);
+                RectTransform rect = obj.GetComponent<RectTransform>();
+                rect.anchorMin = rect.anchorMax = new Vector2(0f, 1f);
+                rect.pivot = new Vector2(0f, 0.5f);
+                rect.sizeDelta = new Vector2(size, size);
+                float left = -textRect.rect.width * textRect.pivot.x;
+                rect.anchoredPosition = new Vector2(character.origin - left, (line.ascender + line.descender) * 0.5f - top);
+                RawImage image = obj.GetComponent<RawImage>();
+                image.color = new Color(0.35f, 0.35f, 0.35f, 1f);
+                image.raycastTarget = false;
+                avatarIcons.Add(obj);
+                Photon.Realtime.Player player = PhotonNetwork.CurrentRoom.GetPlayer(entries[i].Actor);
+                if (AvatarProfile.TryGetSeed(player, out string seed)) StartCoroutine(LoadResultAvatar(image, seed));
+            }
+        }
+
+        private IEnumerator LoadResultAvatar(RawImage image, string seed)
+        {
+            using (UnityWebRequest request = UnityWebRequestTexture.GetTexture(AvatarProfile.GetAvatarUrl(seed)))
+            {
+                request.timeout = 15;
+                yield return request.SendWebRequest();
+                if (request.result != UnityWebRequest.Result.Success || image == null) yield break;
+                Texture2D texture = DownloadHandlerTexture.GetContent(request);
+                avatarTextures.Add(texture);
+                image.texture = texture;
+                image.color = Color.white;
+            }
+        }
+
+        private void ClearAvatars()
+        {
+            StopAllCoroutines();
+            foreach (GameObject icon in avatarIcons) if (icon != null) Destroy(icon);
+            foreach (Texture2D texture in avatarTextures) if (texture != null) Destroy(texture);
+            avatarIcons.Clear();
+            avatarTextures.Clear();
+        }
+
+        private void OnDestroy() { ClearAvatars(); }
     }
 }

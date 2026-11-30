@@ -39,11 +39,17 @@ namespace Shooter.Flow
         public static bool IsLeaveOpen { get; private set; }
 
         private float nextRefresh;
+        private ShooterLobbyAvatars lobbyAvatars;
 
         private bool HasPauseConfiguration => pausePanel != null && leavePanel != null && areYouSurePanel != null && requestLeaveButton != null && leaveButton != null && cancelLeaveButton != null;
 
         private void Awake()
         {
+            if (status != null)
+            {
+                lobbyAvatars = gameObject.AddComponent<ShooterLobbyAvatars>();
+                lobbyAvatars.Initialize(status);
+            }
             if (namePanel != null)
             {
                 namePanel.SetActive(false);
@@ -482,13 +488,16 @@ namespace Shooter.Flow
             if (flow.IsLobbyActive)
             {
                 status.text += $"\nPing: {PhotonNetwork.GetPing()} ms\nVoice: {PlayerProximityVoice.LocalStatus}";
+                lobbyAvatars?.ClearPlayerPositions();
                 foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
                 {
                     if (!player.IsInactive)
                     {
-                        status.text += "\n" + player.NickName;
+                        lobbyAvatars?.SetPlayerPosition(player.ActorNumber, status.text.Length + 1);
+                        status.text += "\n      " + player.NickName;
                     }
                 }
+                status.text += "\n[V] Cambiar avatar";
             }
         }
 
