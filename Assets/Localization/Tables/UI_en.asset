@@ -50,6 +50,292 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5861691774575837367
+  - m_Id: 318750130896896
+    m_Localized: Name and room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318808184258560
+    m_Localized: Nickname
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318849238106112
+    m_Localized: Room name
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318891302780928
+    m_Localized: Join
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318930049761280
+    m_Localized: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318986060496896
+    m_Localized: Reconnect
+    m_Metadata:
+      m_Items: []
+  - m_Id: 319012211982336
+    m_Localized: Loading...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 319047393804288
+    m_Localized: Connecting...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 322015669190656
+    m_Localized: Confirm
+    m_Metadata:
+      m_Items: []
+  - m_Id: 323620879663104
+    m_Localized: Status
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325023358451712
+    m_Localized: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325076902936576
+    m_Localized: Resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325125867241472
+    m_Localized: Leave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325248902955008
+    m_Localized: Leave room
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325294130135040
+    m_Localized: Are you sure?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325339101462528
+    m_Localized: Are you sure you want to leave?
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325392939548672
+    m_Localized: Yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325441366982656
+    m_Localized: No
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325529715802112
+    m_Localized: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325640726446080
+    m_Localized: Chat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325684225572864
+    m_Localized: Send
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325736977334272
+    m_Localized: Players
+    m_Metadata:
+      m_Items: []
+  - m_Id: 327176961589248
+    m_Localized: Type a message...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 328840795848704
+    m_Localized: Match results
+    m_Metadata:
+      m_Items: []
+  - m_Id: 328967463829504
+    m_Localized: Player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329017476710400
+    m_Localized: ID / Player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329052230713344
+    m_Localized: Kills
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329100242911232
+    m_Localized: Deaths
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329136284565504
+    m_Localized: Points
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329182132502528
+    m_Localized: Victory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329204899184640
+    m_Localized: Defeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329230287306752
+    m_Localized: Spectating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329251430793216
+    m_Localized: Return to lobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333736219705344
+    m_Localized: Ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 334035625902080
+    m_Localized: Players ({0}/{1})
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 333836643926016
+    m_Localized: Reconnecting...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333874405244928
+    m_Localized: Connection lost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333963177689088
+    m_Localized: Waiting for players ({0}/{1}) - Minimum 2
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 334182338461696
+    m_Localized: Preparing match...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335294206509056
+    m_Localized: Loading {0} ({1}s)
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335345477681152
+    m_Localized: Match {0} - {1}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335412699791360
+    m_Localized: Waiting for reconnection ({0}s)
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335513539248128
+    m_Localized: 'Match interrupted: not enough players - Next in {0}s'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335560502870016
+    m_Localized: Match results - Next in {0}s
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335600264871936
+    m_Localized: Preparing next map...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335633446010880
+    m_Localized: Returning to menu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335661501710336
+    m_Localized: 'Ping: {0} ms'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335690052337664
+    m_Localized: 'Voice: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335740065218560
+    m_Localized: Joining {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335873536360448
+    m_Localized: In room {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 335927093428224
+    m_Localized: 'Disconnected: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 338176041484288
+    m_Localized: Round {0} \| {1}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 338228063436800
+    m_Localized: 'Alive: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 338279607238656
+    m_Localized: 'Connected: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 338312897429504
+    m_Localized: Waiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338478383693824
+    m_Localized: Countdown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338508788203520
+    m_Localized: Playing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338541403111424
+    m_Localized: Round ended
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338570197008384
+    m_Localized: Match ended
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338603755634688
+    m_Localized: 'Winner: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 338639654682624
+    m_Localized: '{0}: {1}/{2}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 339135018762240
+    m_Localized: Waiting for players
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339176714338304
+    m_Localized: Waiting for next round
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339203675324416
+    m_Localized: Draw
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339237577883648
+    m_Localized: Disconnected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339273527263232
+    m_Localized: Waiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339313918410752
+    m_Localized: Player {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
   references:
     version: 2
     RefIds:
@@ -59,3 +345,21 @@ MonoBehaviour:
         m_Entries: 
         m_SharedEntries:
         - id: 23250458574848
+        - id: 333963177689088
+        - id: 334035625902080
+        - id: 335294206509056
+        - id: 335345477681152
+        - id: 335412699791360
+        - id: 335513539248128
+        - id: 335560502870016
+        - id: 335661501710336
+        - id: 335690052337664
+        - id: 335740065218560
+        - id: 335873536360448
+        - id: 335927093428224
+        - id: 338176041484288
+        - id: 338228063436800
+        - id: 338279607238656
+        - id: 338603755634688
+        - id: 338639654682624
+        - id: 339313918410752

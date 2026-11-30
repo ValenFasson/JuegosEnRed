@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 using UnityEngine.Serialization;
+using UnityEngine.Localization.Settings;
 
 namespace Shooter.Flow
 {
@@ -438,9 +439,65 @@ namespace Shooter.Flow
             }
         }
 
+        private static string Localize(string key, params object[] arguments)
+        {
+            return LocalizationSettings.StringDatabase.GetLocalizedString(
+                "UI",
+                key,
+                arguments);
+        }
+
+
+        private static string GetLocalizedFlowStatus(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return string.Empty;
+            }
+
+            switch (message)
+            {
+                case "Ready":
+                    return Localize("Ready");
+
+                case "Connecting":
+                    return Localize("Connecting");
+
+                case "Reconectando...":
+                    return Localize("Reconnecting");
+
+                case "Connection lost":
+                    return Localize("ConnectionLost");
+            }
+
+            if (message.StartsWith("Joining "))
+            {
+                return Localize(
+                    "JoiningRoom",
+                    message.Substring("Joining ".Length));
+            }
+
+            if (message.StartsWith("In room "))
+            {
+                return Localize(
+                    "InRoom",
+                    message.Substring("In room ".Length));
+            }
+
+            if (message.StartsWith("Disconnected: "))
+            {
+                return Localize(
+                    "Disconnected",
+                    message.Substring("Disconnected: ".Length));
+            }
+
+            return message;
+        }
+
+
         private void RefreshStatus(ShooterSceneFlow flow)
         {
-            if (status == null)
+            if (status == null || !LocalizationSettings.InitializationOperation.IsDone)
             {
                 return;
             }
@@ -449,7 +506,7 @@ namespace Shooter.Flow
 
             if (!PhotonNetwork.InRoom)
             {
-                status.text = flow.Status;
+                status.text = GetLocalizedFlowStatus(flow.Status);
 
                 return;
             }
@@ -459,20 +516,38 @@ namespace Shooter.Flow
 
             status.text = flow.Phase switch
             {
-                MatchFlowPhase.Lobby => $"Waiting for players ({count}/{flow.MaxPlayers}) - Minimum 2",
-                MatchFlowPhase.LobbyCountdown => $"Players ({count}/{flow.MaxPlayers})",
-                MatchFlowPhase.LobbyCleanup => "Preparing match...",
-                MatchFlowPhase.LoadingMap => $"Loading {flow.TargetScene} ({seconds}s)",
-                MatchFlowPhase.InMatch => $"Match {flow.MatchIndex + 1} | {flow.TargetScene}",
-                MatchFlowPhase.Reconnecting => $"Esperando reconexión ({seconds}s)",
-                MatchFlowPhase.Results => GetResultsStatus(flow, seconds),
-                MatchFlowPhase.Cleanup => "Preparing next map...",
-                _ => "Returning to menu"
+                MatchFlowPhase.Lobby =>
+                    Localize("WaitingForPlayers", count, flow.MaxPlayers),
+
+                MatchFlowPhase.LobbyCountdown =>
+                    Localize("PlayerCount", count, flow.MaxPlayers),
+
+                MatchFlowPhase.LobbyCleanup =>
+                    Localize("PreparingMatch"),
+
+                MatchFlowPhase.LoadingMap =>
+                    Localize("LoadingMap", flow.TargetScene, seconds),
+
+                MatchFlowPhase.InMatch =>
+                    Localize("CurrentMatch", flow.MatchIndex + 1, flow.TargetScene),
+
+                MatchFlowPhase.Reconnecting =>
+                    Localize("WaitingReconnection", seconds),
+
+                MatchFlowPhase.Results =>
+                    GetResultsStatus(flow, seconds),
+
+                MatchFlowPhase.Cleanup =>
+                    Localize("PreparingNextMap"),
+
+                _ => Localize("ReturningToMenu")
             };
 
             if (flow.IsLobbyActive)
             {
-                status.text += $"\nPing: {PhotonNetwork.GetPing()} ms\nVoice: {PlayerProximityVoice.LocalStatus}";
+                status.text += "\n" + Localize("PingValue", PhotonNetwork.GetPing());
+                status.text += "\n" + Localize("VoiceValue", PlayerProximityVoice.LocalStatus);
+
                 foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
                 {
                     if (!player.IsInactive)
@@ -483,14 +558,15 @@ namespace Shooter.Flow
             }
         }
 
+
         private static string GetResultsStatus(ShooterSceneFlow flow, int seconds)
         {
             if (flow.MatchAborted)
             {
-                return $"Match interrupted: not enough players | Next in {seconds}s";
+                return Localize("MatchInterrupted", seconds);
             }
 
-            return $"Match results | Next in {seconds}s";
+            return Localize("MatchResultsCountdown", seconds);
         }
     }
 }

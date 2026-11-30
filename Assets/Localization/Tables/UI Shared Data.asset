@@ -45,6 +45,276 @@ MonoBehaviour:
     m_Key: HealthValue
     m_Metadata:
       m_Items: []
+  - m_Id: 318750130896896
+    m_Key: NameAndRoom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318808184258560
+    m_Key: Nickname
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318849238106112
+    m_Key: RoomName
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318891302780928
+    m_Key: Join
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318930049761280
+    m_Key: Cancel
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318986060496896
+    m_Key: Reconnect
+    m_Metadata:
+      m_Items: []
+  - m_Id: 319012211982336
+    m_Key: Loading
+    m_Metadata:
+      m_Items: []
+  - m_Id: 319047393804288
+    m_Key: Connecting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 322015669190656
+    m_Key: 'Confirm
+
+'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 323620879663104
+    m_Key: Status
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325023358451712
+    m_Key: Paused
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325076902936576
+    m_Key: Resume
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325125867241472
+    m_Key: Leave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325248902955008
+    m_Key: LeaveRoom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325294130135040
+    m_Key: AreYouSure
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325339101462528
+    m_Key: ConfirmLeave
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325392939548672
+    m_Key: Yes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325441366982656
+    m_Key: No
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325529715802112
+    m_Key: Back
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325640726446080
+    m_Key: Chat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325684225572864
+    m_Key: Send
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325736977334272
+    m_Key: Players
+    m_Metadata:
+      m_Items: []
+  - m_Id: 327176961589248
+    m_Key: TypeMessage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 328840795848704
+    m_Key: MatchResults
+    m_Metadata:
+      m_Items: []
+  - m_Id: 328967463829504
+    m_Key: Player
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329017476710400
+    m_Key: PlayerID
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329052230713344
+    m_Key: Kills
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329100242911232
+    m_Key: Deaths
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329136284565504
+    m_Key: Points
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329182132502528
+    m_Key: Victory
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329204899184640
+    m_Key: Defeat
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329230287306752
+    m_Key: Spectating
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329251430793216
+    m_Key: ReturnToLobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333736219705344
+    m_Key: Ready
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333836643926016
+    m_Key: Reconnecting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333874405244928
+    m_Key: ConnectionLost
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333963177689088
+    m_Key: WaitingForPlayers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 334035625902080
+    m_Key: PlayerCount
+    m_Metadata:
+      m_Items: []
+  - m_Id: 334182338461696
+    m_Key: PreparingMatch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335294206509056
+    m_Key: LoadingMap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335345477681152
+    m_Key: CurrentMatch
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335412699791360
+    m_Key: WaitingReconnection
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335513539248128
+    m_Key: MatchInterrupted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335560502870016
+    m_Key: MatchResultsCountdown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335600264871936
+    m_Key: PreparingNextMap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335633446010880
+    m_Key: ReturningToMenu
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335661501710336
+    m_Key: PingValue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335690052337664
+    m_Key: VoiceValue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335740065218560
+    m_Key: JoiningRoom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335873536360448
+    m_Key: InRoom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335927093428224
+    m_Key: Disconnected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338176041484288
+    m_Key: RoundStatus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338228063436800
+    m_Key: AlivePlayers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338279607238656
+    m_Key: ConnectedPlayers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338312897429504
+    m_Key: RoundWaiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338478383693824
+    m_Key: RoundCountdown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338508788203520
+    m_Key: RoundPlaying
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338541403111424
+    m_Key: RoundEnded
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338570197008384
+    m_Key: MatchEnded
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338603755634688
+    m_Key: Winner
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338639654682624
+    m_Key: PlayerScore
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339135018762240
+    m_Key: WaitingPlayers
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339176714338304
+    m_Key: WaitingNextRound
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339203675324416
+    m_Key: Draw
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339237577883648
+    m_Key: PlayerDisconnected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339273527263232
+    m_Key: PlayerWaiting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339313918410752
+    m_Key: PlayerName
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

@@ -1,3 +1,4 @@
+
 using System.Text;
 using Photon.Pun;
 using Photon.Realtime;
@@ -6,6 +7,7 @@ using Shooter.Networking;
 using Shooter.Rounds;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Localization.Settings;
 
 namespace Shooter.UI
 {
@@ -32,7 +34,8 @@ namespace Shooter.UI
 
         private void Update()
         {
-            if (status == null || rounds == null || Time.unscaledTime < nextRefresh)
+            if (status == null || rounds == null ||
+                Time.unscaledTime < nextRefresh)
             {
                 return;
             }
@@ -40,7 +43,11 @@ namespace Shooter.UI
             nextRefresh = Time.unscaledTime + RefreshInterval;
 
             RefreshCountdown();
-            RefreshStatus();
+
+            if (LocalizationSettings.InitializationOperation.IsDone)
+            {
+                RefreshStatus();
+            }
         }
 
         private void RefreshStatus()
@@ -58,19 +65,26 @@ namespace Shooter.UI
 
             if (flow != null && flow.Phase == MatchFlowPhase.Reconnecting)
             {
-                text.Append("Esperando reconexión (").Append(Mathf.CeilToInt(flow.SecondsRemaining)).Append("s)\n");
+                text.AppendLine(Localize(
+                    "WaitingReconnection",
+                    Mathf.CeilToInt(flow.SecondsRemaining)));
             }
 
-            text.Append("Round ").Append(rounds.RoundNumber).Append(" | ").Append(rounds.Phase);
+            text.Append(Localize(
+                "RoundStatus",
+                rounds.RoundNumber,
+                GetLocalizedRoundPhase(rounds.Phase)));
 
-            if (rounds.Phase == RoundPhase.Countdown && rounds.SecondsRemaining <= 0f)
+            if (rounds.Phase == RoundPhase.Countdown &&
+                rounds.SecondsRemaining <= 0f)
             {
-                text.Append("\nWaiting for players");
+                text.Append('\n').Append(Localize("WaitingPlayers"));
             }
 
-            if (!rounds.IsParticipant(PhotonNetwork.LocalPlayer.ActorNumber) && rounds.Phase != RoundPhase.MatchEnded)
+            if (!rounds.IsParticipant(PhotonNetwork.LocalPlayer.ActorNumber) &&
+                rounds.Phase != RoundPhase.MatchEnded)
             {
-                text.Append("\nEsperando próxima ronda");
+                text.Append('\n').Append(Localize("WaitingNextRound"));
             }
 
             int connected = 0;
@@ -83,13 +97,20 @@ namespace Shooter.UI
                 }
             }
 
-            text.Append("\nAlive: ").Append(rounds.AliveCount);
-            text.Append("\nConnected: ").Append(connected);
-            text.Append("\nPing: ").Append(PhotonNetwork.GetPing()).Append(" ms");
+            text.Append('\n').Append(Localize(
+                "AlivePlayers", rounds.AliveCount));
+
+            text.Append('\n').Append(Localize(
+                "ConnectedPlayers", connected));
+
+            text.Append('\n').Append(Localize(
+                "PingValue", PhotonNetwork.GetPing()));
 
             if (flow != null)
             {
-                text.Append("\nVoice: ").Append(Shooter.Chat.PlayerProximityVoice.LocalStatus);
+                text.Append('\n').Append(Localize(
+                    "VoiceValue",
+                    Shooter.Chat.PlayerProximityVoice.LocalStatus));
             }
 
             AppendWinner();
@@ -107,13 +128,19 @@ namespace Shooter.UI
 
             ShooterSceneFlow flow = ShooterSceneFlow.Active;
 
-            bool visible = PhotonNetwork.InRoom && rounds.HasState && (flow == null || flow.Phase == MatchFlowPhase.InMatch) && (rounds.Phase == RoundPhase.Countdown || rounds.Phase == RoundPhase.RoundEnded);
+            bool visible =
+                PhotonNetwork.InRoom &&
+                rounds.HasState &&
+                (flow == null || flow.Phase == MatchFlowPhase.InMatch) &&
+                (rounds.Phase == RoundPhase.Countdown ||
+                 rounds.Phase == RoundPhase.RoundEnded);
 
             countdown.gameObject.SetActive(visible);
 
             if (visible)
             {
-                countdown.text = Mathf.CeilToInt(rounds.SecondsRemaining).ToString();
+                countdown.text =
+                    Mathf.CeilToInt(rounds.SecondsRemaining).ToString();
             }
         }
 
@@ -121,29 +148,48 @@ namespace Shooter.UI
         {
             RoundPhase phase = rounds.Phase;
 
-            if (phase != RoundPhase.RoundEnded && phase != RoundPhase.MatchEnded)
+            if (phase != RoundPhase.RoundEnded &&
+                phase != RoundPhase.MatchEnded)
             {
                 return;
             }
 
-            string winner = rounds.WinnerActor == 0 ? "Draw" : GetPlayerName(rounds.WinnerActor);
+            string winner;
 
-            text.Append("\nWinner: ").Append(winner);
+            if (rounds.WinnerActor == 0)
+            {
+                winner = Localize("Draw");
+            }
+            else
+            {
+                winner = GetPlayerName(rounds.WinnerActor);
+            }
+
+            text.Append('\n').Append(Localize("Winner", winner));
         }
 
         private void AppendScores()
         {
             foreach (Player player in PhotonNetwork.PlayerList)
             {
-                text.Append('\n').Append(GetPlayerName(player.ActorNumber)).Append(": ").Append(rounds.ScoreOf(player.ActorNumber)).Append(" / ").Append(RoundManager.TargetScore);
+                text.Append('\n').Append(Localize(
+                    "PlayerScore",
+                    GetPlayerName(player.ActorNumber),
+                    rounds.ScoreOf(player.ActorNumber),
+                    RoundManager.TargetScore));
 
                 if (player.IsInactive)
                 {
-                    text.Append(" (Disconnected)");
+                    text.Append(" (")
+                        .Append(Localize("PlayerDisconnected"))
+                        .Append(')');
                 }
-                else if (!rounds.IsParticipant(player.ActorNumber) && rounds.Phase != RoundPhase.MatchEnded)
+                else if (!rounds.IsParticipant(player.ActorNumber) &&
+                         rounds.Phase != RoundPhase.MatchEnded)
                 {
-                    text.Append(" (Waiting)");
+                    text.Append(" (")
+                        .Append(Localize("PlayerWaiting"))
+                        .Append(')');
                 }
             }
         }
@@ -152,15 +198,16 @@ namespace Shooter.UI
         {
             if (ShooterSceneFlow.Active != null)
             {
-                return ShooterSceneFlow.Active.Status;
+                return LocalizeConnectionStatus(
+                    ShooterSceneFlow.Active.Status);
             }
 
             if (session != null)
             {
-                return session.Status;
+                return LocalizeConnectionStatus(session.Status);
             }
 
-            return "Waiting";
+            return Localize("RoundWaiting");
         }
 
         private static string GetPlayerName(int actor)
@@ -169,10 +216,65 @@ namespace Shooter.UI
 
             if (player == null || string.IsNullOrWhiteSpace(player.NickName))
             {
-                return $"Player {actor}";
+                return Localize("PlayerName", actor);
             }
 
             return player.NickName;
+        }
+
+        private static string GetLocalizedRoundPhase(RoundPhase phase)
+        {
+            switch (phase)
+            {
+                case RoundPhase.Waiting:
+                    return Localize("RoundWaiting");
+
+                case RoundPhase.Countdown:
+                    return Localize("RoundCountdown");
+
+                case RoundPhase.Playing:
+                    return Localize("RoundPlaying");
+
+                case RoundPhase.RoundEnded:
+                    return Localize("RoundEnded");
+
+                case RoundPhase.MatchEnded:
+                    return Localize("MatchEnded");
+
+                default:
+                    return phase.ToString();
+            }
+        }
+
+        private static string LocalizeConnectionStatus(string message)
+        {
+            switch (message)
+            {
+                case "Ready":
+                    return Localize("Ready");
+
+                case "Waiting":
+                    return Localize("RoundWaiting");
+
+                case "Connecting":
+                    return Localize("Connecting");
+
+                case "Reconectando...":
+                    return Localize("Reconnecting");
+
+                case "Connection lost":
+                    return Localize("ConnectionLost");
+
+                default:
+                    return message;
+            }
+        }
+
+        private static string Localize(
+            string key, params object[] arguments)
+        {
+            return LocalizationSettings.StringDatabase
+                .GetLocalizedString("UI", key, arguments);
         }
     }
 }
