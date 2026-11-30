@@ -22,6 +22,13 @@ public class Bullet : MonoBehaviour
 
     private TrailRenderer trail;
 
+    // La bala de verdad sale del centro de la camara (asi pega donde apunta la mira), pero se DIBUJA
+    // saliendo de la punta del arma. visualOffset es la diferencia, y se va achicando hasta juntarse.
+    private const float JoinDistance = 8f;
+    private Vector3 realPosition;
+    private Vector3 visualOffset;
+    private float travelled;
+
     private Vector3 velocity;
     private float gravity;
     private float distanceLeft;
@@ -46,8 +53,9 @@ public class Bullet : MonoBehaviour
     /// Se llama cada vez que se dispara esta bala (nueva o reusada del pool).
     /// Reinicia todos los valores, porque una bala reusada trae los del disparo anterior.
     /// </summary>
-    public void Launch(GunDefinition gunUsed, Vector3 direction, Transform shooterRoot, LayerMask mask,
-        bool doesDamage, int actorNumber, int sequence, float multiplier = 1f, int matchIndex = 0, int roundNumber = 0)
+    public void Launch(GunDefinition gunUsed, Vector3 direction, Vector3 visualStart, Transform shooterRoot,
+        LayerMask mask, bool doesDamage, int actorNumber, int sequence, float multiplier = 1f,
+        int matchIndex = 0, int roundNumber = 0)
     {
         gun = gunUsed;
         velocity = direction.normalized * gun.ProjectileSpeed;
@@ -62,6 +70,11 @@ public class Bullet : MonoBehaviour
         damageMultiplier = multiplier;
         match = matchIndex;
         round = roundNumber;
+
+        realPosition = transform.position;
+        visualOffset = visualStart - realPosition;
+        travelled = 0f;
+        transform.position = visualStart;
 
         transform.rotation = Quaternion.LookRotation(velocity);
 
@@ -93,7 +106,10 @@ public class Bullet : MonoBehaviour
             return;
         }
 
-        transform.position += step;
+        realPosition += step;
+        travelled += stepLength;
+        float join = Mathf.Clamp01(travelled / JoinDistance);
+        transform.position = realPosition + visualOffset * (1f - join);
         if (velocity.sqrMagnitude > 0.01f)
             transform.rotation = Quaternion.LookRotation(velocity);
 
@@ -109,14 +125,17 @@ public class Bullet : MonoBehaviour
         if (stepLength <= 0f)
             return false;
 
-        RaycastHit[] hits = Physics.RaycastAll(transform.position, step / stepLength, stepLength,
-            hitMask, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hits = Physics.RaycastAll(realPosition, step / stepLength, stepLength,
+            hitMask, QueryTriggerInteraction.Collide);
 
         bool found = false;
         float closestDistance = float.MaxValue;
 
         for (int i = 0; i < hits.Length; i++)
         {
+            if (PlayerHitboxes.IgnoreForBullets(hits[i].collider))
+                continue;
+
             Transform hitTransform = hits[i].collider.transform;
             if (shooter != null && (hitTransform == shooter || hitTransform.IsChildOf(shooter)))
                 continue;
