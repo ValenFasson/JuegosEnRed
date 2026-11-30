@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace Shooter.Players
 {
-    [RequireComponent(typeof(PhotonView), typeof(Rigidbody), typeof(CapsuleCollider))]
+    [RequireComponent(typeof(PhotonView))]
     public sealed class ShooterPlayer : MonoBehaviourPun
     {
         [SerializeField] private Transform lookPivot;
@@ -15,8 +15,9 @@ namespace Shooter.Players
         [SerializeField] private bool hideLocalBody = true;
 
         private Rigidbody body;
-        private CharacterController characterController;
+        private CharacterController character;
         private CapsuleCollider bodyCapsule;
+        private PlayerMovement movement;
         private Collider[] colliders;
         private Renderer[] renderers;
         private RoundManager rounds;
@@ -45,22 +46,17 @@ namespace Shooter.Players
         private void Awake()
         {
             body = GetComponent<Rigidbody>();
-            characterController = GetComponent<CharacterController>();
+            character = GetComponent<CharacterController>();
             bodyCapsule = GetComponent<CapsuleCollider>();
+            movement = GetComponent<PlayerMovement>();
 
-            // PlayerMovement owns collision and movement through CharacterController.
-            // Keep the required Rigidbody kinematic and avoid a second root capsule.
-            if (characterController != null && bodyCapsule != null)
-            {
-                bodyCapsule.enabled = false;
-            }
-
-            colliders = GetComponentsInChildren<Collider>(true).Where(item => item.enabled).ToArray();
+            colliders = GetComponentsInChildren<Collider>(true).Where(item => item.enabled && item != character).ToArray();
             renderers = GetComponentsInChildren<Renderer>(true).Where(item => item.enabled).ToArray();
 
             SetPresentation(false);
 
-            body.isKinematic = true;
+            if (body != null) body.isKinematic = true;
+            if (character != null) character.enabled = false;
 
             if (playerCamera != null)
             {
@@ -187,9 +183,9 @@ namespace Shooter.Players
 
         private void ConfigurePhysics()
         {
-            body.useGravity = false;
-            body.isKinematic = true;
-            body.constraints = RigidbodyConstraints.None;
+            if (body == null) return;
+            body.useGravity = local && character == null;
+            body.constraints = RigidbodyConstraints.FreezeRotationX | RigidbodyConstraints.FreezeRotationZ;
         }
 
         private void ConfigureCamera()
@@ -264,10 +260,17 @@ namespace Shooter.Players
         {
             foreach (Collider item in colliders)
             {
-                if (item != null)
+                if (item != null && item != bodyCapsule)
                 {
                     item.enabled = visible;
                 }
+            }
+
+            // DefinitivePlayer keeps a root capsule as a remote body hitbox.
+            // The local CharacterController handles collision while controlling it.
+            if (bodyCapsule != null)
+            {
+                bodyCapsule.enabled = visible && !(local && CanControl && character != null);
             }
 
             foreach (Renderer item in renderers)
@@ -298,8 +301,9 @@ namespace Shooter.Players
 
             ResetVelocity();
 
-            body.position = pose.position;
-            body.rotation = pose.rotation;
+            if (movement != null) movement.ResetAt(pose);
+            else if (body != null) { body.position = pose.position; body.rotation = pose.rotation; }
+            else transform.SetPositionAndRotation(pose.position, pose.rotation);
 
             lookPivot.localRotation = Quaternion.identity;
 
@@ -336,17 +340,21 @@ namespace Shooter.Players
                 ResetVelocity();
             }
 
-            // CharacterController movement is gated by PlayerMovement.CanControl.
-            // A dynamic Rigidbody here would apply gravity and collision torque to
-            // the same Transform and cause bouncing/spinning.
-            body.isKinematic = true;
+            if (character != null)
+            {
+                bool enable = local && canPlay;
+                bool changed = character.enabled != enable;
+                character.enabled = enable;
+                if (changed && enable && movement != null) movement.IgnoreOwnColliders();
+            }
+            if (body != null) body.isKinematic = character != null || !canPlay;
 
             appliedPlay = canPlay;
         }
 
         private void ResetVelocity()
         {
-            if (!body.isKinematic)
+            if (body != null && !body.isKinematic)
             {
                 body.linearVelocity = Vector3.zero;
                 body.angularVelocity = Vector3.zero;

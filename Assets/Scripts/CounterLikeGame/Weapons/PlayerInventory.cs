@@ -1,22 +1,12 @@
 using Photon.Pun;
 using Photon.Realtime;
+using Shooter.Rounds;
 using UnityEngine;
+using Hashtable = ExitGames.Client.Photon.Hashtable;
 
-/// <summary>
-/// Agarrar y soltar armas (con F), en red.
-///
-/// Mismo esquema que los disparos: el jugador PIDE agarrar/soltar y el Master Client
-/// decide (asi dos jugadores no pueden agarrar la misma arma a la vez).
-/// Despues el Master Client avisa a todos que arma tiene el jugador.
-///
-/// Reglas:
-/// - Manos vacias: agarras el arma.
-/// - Tenes una pistola y agarras otra igual: doble pistola (si el arma lo permite).
-/// - Tenes otra arma: soltas la tuya y agarras la nueva.
-/// - F sin mirar ningun arma: tiras la tuya. Con doble pistola tiras solo una.
-/// </summary>
+/// <summary>El Master valida recogidas y publica equipo y consumo en una sola escritura.</summary>
 [RequireComponent(typeof(PhotonView))]
-public class PlayerInventory : MonoBehaviourPun
+public class PlayerInventory : MonoBehaviourPunCallbacks
 {
     [SerializeField] private float maxPickupDistance = 4f;
     [SerializeField] private float throwSpeed = 6f;
@@ -24,6 +14,16 @@ public class PlayerInventory : MonoBehaviourPun
     private PlayerWeaponController weapon;
     private GunCombatAuthority authority;
     private PlayerHealth health;
+    private int revision;
+    private int stateMatch = -1;
+    private int stateRound = -1;
+
+    private string StateKey => $"inventory.{RoundCombatContext.MatchIndex}.{RoundCombatContext.Number}.{photonView.ViewID}";
+    public int EquipmentRevision => revision;
+    public bool HasRoundState => stateMatch == RoundCombatContext.MatchIndex && stateRound == RoundCombatContext.Number;
+    private bool IsAuthority => !PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient;
+    private bool CanAct => IsAuthority && weapon != null && authority != null &&
+        (health == null || !health.IsDead) && RoundCombatContext.CanPlay(photonView.OwnerActorNr);
 
     private void Awake()
     {
@@ -32,222 +32,156 @@ public class PlayerInventory : MonoBehaviourPun
         health = GetComponent<PlayerHealth>();
     }
 
-    // =====================================================================
-    // Lo llama el jugador local (PlayerWeaponController al apretar F)
-    // =====================================================================
+    private void Start() => ReadRoomState();
 
     public void RequestPickup(WeaponPickup pickup)
     {
-        if (!PhotonNetwork.InRoom)
-        {
-            ServerPickup(pickup);
-            return;
-        }
-
-        photonView.RPC(nameof(RpcRequestPickup), RpcTarget.MasterClient, pickup.photonView.ViewID);
+        if (pickup == null || (PhotonNetwork.InRoom && !photonView.IsMine)) return;
+        if (!PhotonNetwork.InRoom) ServerPickup(pickup);
+        else photonView.RPC(nameof(RpcRequestPickup), RpcTarget.MasterClient, pickup.photonView.ViewID,
+            RoundCombatContext.MatchIndex, RoundCombatContext.Number, revision);
     }
 
     public void RequestDrop(Vector3 position, Vector3 direction)
     {
-        if (!PhotonNetwork.InRoom)
-        {
-            ServerDropOne(position, direction);
-            return;
-        }
-
-        photonView.RPC(nameof(RpcRequestDrop), RpcTarget.MasterClient, position, direction);
-    }
-
-    // =====================================================================
-    // RPCs que recibe el Master Client
-    // =====================================================================
-
-    [PunRPC]
-    private void RpcRequestPickup(int pickupViewId, PhotonMessageInfo info)
-    {
-        if (!PhotonNetwork.IsMasterClient || !IsFromOwner(info.Sender))
-            return;
-
-        PhotonView pickupView = PhotonView.Find(pickupViewId);
-        if (pickupView == null)
-            return;
-
-        ServerPickup(pickupView.GetComponent<WeaponPickup>());
+        if (PhotonNetwork.InRoom && !photonView.IsMine) return;
+        if (!PhotonNetwork.InRoom) ServerDropOne(position, direction);
+        else photonView.RPC(nameof(RpcRequestDrop), RpcTarget.MasterClient, position, direction,
+            RoundCombatContext.MatchIndex, RoundCombatContext.Number, revision);
     }
 
     [PunRPC]
-    private void RpcRequestDrop(Vector3 position, Vector3 direction, PhotonMessageInfo info)
+    private void RpcRequestPickup(int pickupViewId, int match, int round, int equipment, PhotonMessageInfo info)
     {
-        if (!PhotonNetwork.IsMasterClient || !IsFromOwner(info.Sender))
-            return;
-
-        ServerDropOne(position, direction);
+        if (!Accepts(info.Sender, match, round, equipment)) return;
+        PhotonView view = PhotonView.Find(pickupViewId);
+        if (view != null) ServerPickup(view.GetComponent<WeaponPickup>());
     }
 
-    // =====================================================================
-    // Logica del Master Client
-    // =====================================================================
+    [PunRPC]
+    private void RpcRequestDrop(Vector3 position, Vector3 direction, int match, int round, int equipment, PhotonMessageInfo info)
+    {
+        if (Accepts(info.Sender, match, round, equipment)) ServerDropOne(position, direction);
+    }
+
+    private bool Accepts(Player sender, int match, int round, int equipment)
+    {
+        return CanAct && sender != null && photonView.Owner == sender && equipment == revision &&
+            RoundCombatContext.Accepts(match, round, sender.ActorNumber);
+    }
 
     private void ServerPickup(WeaponPickup pickup)
     {
-        if (pickup == null || pickup.IsTaken || pickup.Gun == null)
-            return;
-
-        if (health != null && health.IsDead)
-            return;
-
-        // No se le cree a alguien que quiere agarrar un arma que esta lejos.
-        if (Vector3.Distance(pickup.transform.position, transform.position) > maxPickupDistance)
-            return;
-
-        GunDefinition current = weapon.CurrentGun;
-        GunDefinition newGun = pickup.Gun;
-
-        if (current == null)
-        {
-            // Manos vacias.
-            GiveWeapon(newGun, false, pickup.MagazineAmmo, pickup.ReserveAmmo);
-        }
-        else if (current == newGun && newGun.CanDualWield && !weapon.IsDual)
-        {
-            // Segunda pistola igual: doble pistola, se suman las balas.
-            int magazine;
-            int reserve;
-            authority.GetAmmo(current, out magazine, out reserve);
-            GiveWeapon(newGun, true, magazine + pickup.MagazineAmmo, reserve + pickup.ReserveAmmo);
-        }
-        else if (current != newGun)
-        {
-            // Arma distinta: tiramos todo lo que tenemos y agarramos la nueva.
-            ThrowEverything();
-            GiveWeapon(newGun, false, pickup.MagazineAmmo, pickup.ReserveAmmo);
-        }
-        else
-        {
-            // Ya tenemos doble pistola de esta arma: no entra otra.
-            return;
-        }
-
-        pickup.Remove();
+        if (!CanAct || pickup == null || !pickup.CanCollect(transform, maxPickupDistance)) return;
+        if (TryCollectGun(pickup.Gun, pickup.MagazineAmmo, pickup.ReserveAmmo, null)) pickup.Remove();
     }
 
-    /// <summary>Tira un arma. Con doble pistola tira una sola y se queda con la otra.</summary>
+    public bool TryCollectMapGun(GunDefinition gun, Hashtable consumption)
+    {
+        return gun != null && TryCollectGun(gun, gun.MagazineSize, gun.MaxReserveAmmo, consumption);
+    }
+
+    private bool TryCollectGun(GunDefinition gun, int magazine, int reserve, Hashtable consumption)
+    {
+        if (!CanAct || gun == null) return false;
+        GunDefinition previous = weapon.CurrentGun;
+        bool wasDual = weapon.IsDual;
+        int oldMagazine = 0;
+        int oldReserve = 0;
+        if (previous != null) authority.GetAmmo(previous, out oldMagazine, out oldReserve);
+        bool dual = previous == gun && gun.CanDualWield && !wasDual;
+        if (previous == gun && !dual) return false;
+        if (dual)
+        {
+            magazine += oldMagazine;
+            reserve += oldReserve;
+        }
+        if (!Commit(gun, dual, magazine, reserve, consumption)) return false;
+        if (previous != null && previous != gun)
+        {
+            Vector3 position = transform.position + Vector3.up * 1.5f;
+            if (wasDual)
+            {
+                ThrowGun(previous, oldMagazine / 2, oldReserve / 2, position, transform.forward);
+                ThrowGun(previous, oldMagazine - oldMagazine / 2, oldReserve - oldReserve / 2, position, -transform.right);
+            }
+            else ThrowGun(previous, oldMagazine, oldReserve, position, transform.forward);
+        }
+        return true;
+    }
+
     private void ServerDropOne(Vector3 position, Vector3 direction)
     {
+        if (!CanAct || weapon.CurrentGun == null || !IsFinite(position) || !IsFinite(direction) ||
+            direction.sqrMagnitude < 0.01f) return;
         GunDefinition current = weapon.CurrentGun;
-        if (current == null)
-            return;
-
-        // La posicion la manda el cliente: si esta muy lejos del jugador usamos la del jugador.
         if (Vector3.Distance(position, transform.position) > maxPickupDistance)
             position = transform.position + Vector3.up * 1.5f;
-
-        int magazine;
-        int reserve;
-        authority.GetAmmo(current, out magazine, out reserve);
-
-        if (weapon.IsDual)
-        {
-            // Se reparten las balas entre las dos pistolas.
-            int droppedMagazine = magazine / 2;
-            int droppedReserve = reserve / 2;
-
-            ThrowGun(current, droppedMagazine, droppedReserve, position, direction);
-            GiveWeapon(current, false, magazine - droppedMagazine, reserve - droppedReserve);
-        }
-        else
-        {
-            ThrowGun(current, magazine, reserve, position, direction);
-            GiveWeapon(null, false, 0, 0);
-        }
-    }
-
-    /// <summary>Tira todas las armas que tenga (se usa al cambiar por otra distinta).</summary>
-    private void ThrowEverything()
-    {
-        GunDefinition current = weapon.CurrentGun;
-        int magazine;
-        int reserve;
-        authority.GetAmmo(current, out magazine, out reserve);
-
-        Vector3 position = transform.position + Vector3.up * 1.5f;
-        Vector3 direction = transform.forward;
-
-        if (weapon.IsDual)
-        {
-            int halfMagazine = magazine / 2;
-            int halfReserve = reserve / 2;
-            ThrowGun(current, halfMagazine, halfReserve, position, direction);
-            ThrowGun(current, magazine - halfMagazine, reserve - halfReserve, position, -transform.right);
-        }
-        else
-        {
-            ThrowGun(current, magazine, reserve, position, direction);
-        }
+        authority.GetAmmo(current, out int magazine, out int reserve);
+        bool dual = weapon.IsDual;
+        int droppedMagazine = dual ? magazine / 2 : magazine;
+        int droppedReserve = dual ? reserve / 2 : reserve;
+        if (!Commit(dual ? current : null, false, magazine - droppedMagazine, reserve - droppedReserve)) return;
+        ThrowGun(current, droppedMagazine, droppedReserve, position, direction.normalized);
     }
 
     private void ThrowGun(GunDefinition gun, int magazine, int reserve, Vector3 position, Vector3 direction)
     {
-        Vector3 spawnPosition = position + direction.normalized * 0.6f;
-        Vector3 velocity = direction.normalized * throwSpeed + Vector3.up * 2f;
-        WeaponPickup.Spawn(gun, magazine, reserve, spawnPosition, velocity);
+        WeaponPickup.Spawn(gun, magazine, reserve, position + direction.normalized * 0.6f,
+            direction.normalized * throwSpeed + Vector3.up * 2f);
     }
 
-    /// <summary>
-    /// Le da un arma al jugador (o null para dejarlo sin arma) en todos los clientes,
-    /// junto con sus balas. El arma y las balas viajan en el MISMO mensaje, asi nunca
-    /// se ve el arma nueva con las balas de la vieja.
-    /// </summary>
-    private void GiveWeapon(GunDefinition gun, bool dual, int magazine, int reserve)
+    public bool ResetForRound()
     {
-        string gunName = "";
-        if (gun != null)
-        {
-            gunName = gun.GunName;
-            authority.SetAmmo(gun, magazine, reserve); // la cuenta "oficial" del Master
-        }
+        if (!IsAuthority || weapon == null || authority == null) return false;
+        GunDefinition gun = weapon.StartingGun;
+        return Commit(gun, false, gun != null ? gun.MagazineSize : 0, gun != null ? gun.MaxReserveAmmo : 0);
+    }
 
+    private bool Commit(GunDefinition gun, bool dual, int magazine, int reserve, Hashtable changes = null)
+    {
+        int nextRevision = revision + 1;
+        object[] snapshot = { nextRevision, gun != null ? gun.GunName : "", dual, magazine, reserve };
         if (PhotonNetwork.InRoom)
         {
-            // "Buffered" = los jugadores que entren despues tambien reciben este mensaje.
-            // Antes borramos los mensajes viejos para que quede guardado solo el ultimo.
-            PhotonNetwork.RemoveRPCs(photonView);
-            photonView.RPC(nameof(RpcSetWeapon), RpcTarget.AllBuffered, gunName, dual, magazine, reserve);
+            if (photonView.ViewID == 0) return false;
+            changes = changes ?? new Hashtable();
+            changes[StateKey] = snapshot;
+            if (!RoundCombatContext.WriteState(changes)) return false;
         }
-        else
-        {
-            EquipLocally(gunName, dual, magazine, reserve);
-        }
+        ApplySnapshot(snapshot);
+        if (gun != null) authority.SetAmmo(gun, magazine, reserve);
+        return true;
     }
 
-    // =====================================================================
-    // RPC que reciben todos
-    // =====================================================================
-
-    [PunRPC]
-    private void RpcSetWeapon(string gunName, bool dual, int magazine, int reserve, PhotonMessageInfo info)
+    public override void OnRoomPropertiesUpdate(Hashtable changed)
     {
-        if (info.Sender == null || !info.Sender.IsMasterClient)
-            return;
-
-        EquipLocally(gunName, dual, magazine, reserve);
+        if (changed.TryGetValue(StateKey, out object data)) ApplySnapshot(data);
     }
 
-    private void EquipLocally(string gunName, bool dual, int magazine, int reserve)
-    {
-        GunDefinition gun = null;
-        if (gunName != "")
-            gun = GunDefinition.FindByName(gunName);
+    public override void OnMasterClientSwitched(Player player) => ReadRoomState();
 
+    private void ReadRoomState()
+    {
+        if (PhotonNetwork.InRoom && PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(StateKey, out object data))
+            ApplySnapshot(data);
+    }
+
+    private void ApplySnapshot(object data)
+    {
+        if (!(data is object[] values) || values.Length != 5 || !(values[0] is int incoming) || incoming < 0 ||
+            (HasRoundState && incoming <= revision) || !(values[1] is string name) || !(values[2] is bool dual) ||
+            !(values[3] is int magazine) || !(values[4] is int reserve) || magazine < 0 || reserve < 0) return;
+        GunDefinition gun = name.Length == 0 ? null : GunDefinition.FindByName(name);
+        if (name.Length > 0 && gun == null) return;
+        revision = incoming;
+        stateMatch = RoundCombatContext.MatchIndex;
+        stateRound = RoundCombatContext.Number;
         weapon.SetWeapon(gun, dual);
-
-        if (gun != null)
-            weapon.ApplyAuthoritativeAmmo(0, magazine, reserve, gunName);
+        if (gun != null) weapon.ApplyAuthoritativeAmmo(0, magazine, reserve, name);
     }
 
-    private bool IsFromOwner(Player sender)
-    {
-        return sender != null && photonView.Owner != null &&
-               sender.ActorNumber == photonView.Owner.ActorNumber;
-    }
+    private static bool IsFinite(Vector3 value) =>
+        !float.IsNaN(value.x) && !float.IsInfinity(value.x) && !float.IsNaN(value.y) &&
+        !float.IsInfinity(value.y) && !float.IsNaN(value.z) && !float.IsInfinity(value.z);
 }

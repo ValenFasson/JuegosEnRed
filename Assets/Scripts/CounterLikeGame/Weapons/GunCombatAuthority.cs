@@ -3,6 +3,7 @@ using ExitGames.Client.Photon;
 using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
+using Shooter.Rounds;
 
 /// <summary>
 /// Receives fire/reload requests on the attacker's PhotonView. The Master Client
@@ -28,12 +29,18 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
     private readonly Dictionary<string, WeaponState> states = new Dictionary<string, WeaponState>();
     private PlayerWeaponController weaponController;
+    private PlayerInventory inventory;
+    private NetworkPlayerStats stats;
+    private int lastSequence;
+    private int lastEquipment = -1;
 
     private bool IsAuthority => !PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient;
 
     private void Awake()
     {
         weaponController = GetComponent<PlayerWeaponController>();
+        inventory = GetComponent<PlayerInventory>();
+        stats = GetComponent<NetworkPlayerStats>();
     }
 
     private void Start()
@@ -71,7 +78,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
     public void RequestShot(GunDefinition gun, int sequence, Vector3 origin, Vector3 direction)
     {
-        if (gun == null || !IsLocalOwner())
+        if (gun == null || !IsLocalOwner() || !RoundCombatContext.CanLocalPlay)
             return;
 
         if (!PhotonNetwork.InRoom)
@@ -81,12 +88,13 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         }
 
         photonView.RPC(nameof(RpcRequestShot), RpcTarget.MasterClient,
-            gun.GunName, sequence, origin, direction);
+            gun.GunName, sequence, origin, direction, RoundCombatContext.MatchIndex, RoundCombatContext.Number,
+            inventory != null ? inventory.EquipmentRevision : 0);
     }
 
     public void RequestReload(GunDefinition gun, int sequence)
     {
-        if (gun == null || !IsLocalOwner())
+        if (gun == null || !IsLocalOwner() || !RoundCombatContext.CanLocalPlay)
             return;
 
         if (!PhotonNetwork.InRoom)
@@ -96,13 +104,17 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         }
 
         photonView.RPC(nameof(RpcRequestReload), RpcTarget.MasterClient,
-            gun.GunName, sequence);
+            gun.GunName, sequence, RoundCombatContext.MatchIndex, RoundCombatContext.Number,
+            inventory != null ? inventory.EquipmentRevision : 0);
     }
 
     [PunRPC]
-    private void RpcRequestShot(string gunName, int sequence, Vector3 origin, Vector3 direction, PhotonMessageInfo info)
+    private void RpcRequestShot(string gunName, int sequence, Vector3 origin, Vector3 direction,
+        int match, int round, int equipment, PhotonMessageInfo info)
     {
-        if (!PhotonNetwork.IsMasterClient || !IsRequestFromOwner(info.Sender))
+        if (!PhotonNetwork.IsMasterClient || !IsRequestFromOwner(info.Sender) ||
+            !RoundCombatContext.Accepts(match, round, info.Sender.ActorNumber) ||
+            (inventory != null && equipment != inventory.EquipmentRevision))
             return;
 
         GunDefinition gun = FindGun(gunName);
@@ -118,9 +130,10 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     /// </summary>
     [PunRPC]
     private void RpcSpawnBullet(string gunName, Vector3 origin, Vector3 direction, int shooterActor, int sequence,
-        PhotonMessageInfo info)
+        float multiplier, int match, int round, PhotonMessageInfo info)
     {
-        if (info.Sender == null || !info.Sender.IsMasterClient)
+        if (info.Sender == null || !info.Sender.IsMasterClient ||
+            !RoundCombatContext.Accepts(match, round, shooterActor))
             return;
 
         // El que disparo ya creo su bala visual al apretar el click (para no sentir lag).
@@ -140,25 +153,28 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
                 sounds.PlayClip(gun.Audio.Shot, 1f);
         }
 
-        SpawnBullet(gun, origin, direction, PhotonNetwork.IsMasterClient, shooterActor, sequence);
+        SpawnBullet(gun, origin, direction, PhotonNetwork.IsMasterClient, shooterActor, sequence, multiplier, match, round);
     }
 
     /// <summary>Crea una bala local. canDamage solo debe ser true en el Master Client (u offline).</summary>
     public void SpawnBullet(GunDefinition gun, Vector3 origin, Vector3 direction, bool canDamage,
-        int shooterActor, int sequence)
+        int shooterActor, int sequence, float multiplier = 1f, int match = -1, int round = -1)
     {
         if (gun == null || gun.ProjectilePrefab == null)
             return;
 
         // Del pool: reusa una bala apagada si hay, o crea una nueva si no.
         Bullet bullet = BulletPool.Get(gun.ProjectilePrefab, origin, Quaternion.LookRotation(direction));
-        bullet.Launch(gun, direction, transform, hitMask, canDamage, shooterActor, sequence);
+        bullet.Launch(gun, direction, transform, hitMask, canDamage, shooterActor, sequence, multiplier,
+            match < 0 ? RoundCombatContext.MatchIndex : match, round < 0 ? RoundCombatContext.Number : round);
     }
 
     [PunRPC]
-    private void RpcRequestReload(string gunName, int sequence, PhotonMessageInfo info)
+    private void RpcRequestReload(string gunName, int sequence, int match, int round, int equipment, PhotonMessageInfo info)
     {
-        if (!PhotonNetwork.IsMasterClient || !IsRequestFromOwner(info.Sender))
+        if (!PhotonNetwork.IsMasterClient || !IsRequestFromOwner(info.Sender) ||
+            !RoundCombatContext.Accepts(match, round, info.Sender.ActorNumber) ||
+            (inventory != null && equipment != inventory.EquipmentRevision))
             return;
 
         GunDefinition gun = FindGun(gunName);
@@ -169,7 +185,8 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     }
 
     [PunRPC]
-    private void RpcSetOwnerAmmo(int sequence, int magazine, int reserve, string gunName, PhotonMessageInfo info)
+    private void RpcSetOwnerAmmo(int sequence, int magazine, int reserve, string gunName,
+        int match, int round, int equipment, PhotonMessageInfo info)
     {
         if (PhotonNetwork.InRoom && (info.Sender == null || !info.Sender.IsMasterClient))
             return;
@@ -177,11 +194,15 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         if (!IsLocalOwner() || weaponController == null)
             return;
 
+        if (match != RoundCombatContext.MatchIndex || round != RoundCombatContext.Number ||
+            (inventory != null && equipment != inventory.EquipmentRevision)) return;
+
         weaponController.ApplyAuthoritativeAmmo(sequence, magazine, reserve, gunName);
     }
 
     private void ProcessShot(GunDefinition gun, int sequence, Vector3 origin, Vector3 direction, int shooterActor)
     {
+        if (!CanProcess(gun, sequence, shooterActor) || !IsFinite(origin) || !IsFinite(direction)) return;
         WeaponState state = GetState(gun);
         double now = PhotonNetwork.InRoom ? PhotonNetwork.Time : Time.time;
         PlayerHealth shooterHealth = GetComponent<PlayerHealth>();
@@ -231,12 +252,13 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     {
         if (!PhotonNetwork.InRoom)
         {
-            SpawnBullet(gun, origin, direction, true, shooterActor, sequence);
+            SpawnBullet(gun, origin, direction, true, shooterActor, sequence, stats != null ? stats.DamageMultiplier : 1f);
             return;
         }
 
         photonView.RPC(nameof(RpcSpawnBullet), RpcTarget.All,
-            gun.GunName, origin, direction, shooterActor, sequence);
+            gun.GunName, origin, direction, shooterActor, sequence, stats != null ? stats.DamageMultiplier : 1f,
+            RoundCombatContext.MatchIndex, RoundCombatContext.Number);
     }
 
     private void ResolveHitscan(GunDefinition gun, Vector3 origin, Vector3 direction, int shooterActor, int sequence)
@@ -255,7 +277,8 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
             if (target != null)
             {
                 bool headshot = target.IsHeadshot(hit.collider);
-                float damage = gun.BaseDamage * (headshot ? gun.HeadshotMultiplier : 1f);
+                float damage = gun.BaseDamage * (headshot ? gun.HeadshotMultiplier : 1f) *
+                    (stats != null ? stats.DamageMultiplier : 1f);
                 target.ApplyDamageFromMaster(damage, shooterActor, sequence);
             }
 
@@ -272,6 +295,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
     private void BeginReload(GunDefinition gun, int sequence, int shooterActor)
     {
+        if (!CanProcess(gun, sequence, shooterActor)) return;
         WeaponState state = GetState(gun);
         double now = PhotonNetwork.InRoom ? PhotonNetwork.Time : Time.time;
 
@@ -366,6 +390,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     /// </summary>
     public void SetAmmo(GunDefinition gun, int magazine, int reserve)
     {
+        if (!IsAuthority || gun == null) return;
         WeaponState state = GetState(gun);
         state.Magazine = Mathf.Max(0, magazine);
         state.Reserve = Mathf.Max(0, reserve);
@@ -400,7 +425,8 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         Player owner = photonView.Owner;
         if (owner != null)
         {
-            photonView.RPC(nameof(RpcSetOwnerAmmo), owner, sequence, state.Magazine, state.Reserve, gunName);
+            photonView.RPC(nameof(RpcSetOwnerAmmo), owner, sequence, state.Magazine, state.Reserve, gunName,
+                RoundCombatContext.MatchIndex, RoundCombatContext.Number, inventory != null ? inventory.EquipmentRevision : 0);
         }
     }
 
@@ -421,7 +447,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
             return;
 
         string prefix = GetStatePropertyPrefix(gunName);
-        PhotonNetwork.CurrentRoom.SetCustomProperties(new Hashtable
+        RoundCombatContext.WriteState(new Hashtable
         {
             { prefix + "mag", state.Magazine },
             { prefix + "reserve", state.Reserve },
@@ -455,6 +481,30 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     {
         int actorNumber = photonView.Owner != null ? photonView.Owner.ActorNumber : 0;
         string safeGunName = gunName.Replace(" ", "_");
-        return "weapon_" + actorNumber + "_" + safeGunName + "_";
+        return $"weapon.{RoundCombatContext.MatchIndex}.{RoundCombatContext.Number}.{actorNumber}.{safeGunName}.";
     }
+
+    public void ResetForRound()
+    {
+        if (!IsAuthority) return;
+        states.Clear();
+        offlineReloadSequence.Clear();
+        lastSequence = 0;
+        lastEquipment = -1;
+    }
+
+    private bool CanProcess(GunDefinition gun, int sequence, int actor)
+    {
+        if (!IsAuthority || weaponController == null || weaponController.CurrentGun != gun ||
+            !RoundCombatContext.CanPlay(actor) || (stats != null && !stats.IsAlive)) return false;
+        int equipment = inventory != null ? inventory.EquipmentRevision : 0;
+        if (equipment != lastEquipment) { lastEquipment = equipment; lastSequence = 0; }
+        if (sequence <= lastSequence) return false;
+        lastSequence = sequence;
+        return true;
+    }
+
+    private static bool IsFinite(Vector3 value) =>
+        !float.IsNaN(value.x) && !float.IsInfinity(value.x) && !float.IsNaN(value.y) &&
+        !float.IsInfinity(value.y) && !float.IsNaN(value.z) && !float.IsInfinity(value.z);
 }

@@ -1,5 +1,7 @@
 using Photon.Pun;
 using UnityEngine;
+using Photon.Realtime;
+using Shooter.Rounds;
 
 /// <summary>
 /// Un arma tirada en el piso que se puede agarrar con F.
@@ -14,7 +16,7 @@ using UnityEngine;
 [RequireComponent(typeof(PhotonView))]
 [RequireComponent(typeof(Rigidbody))]
 [RequireComponent(typeof(BoxCollider))]
-public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
+public class WeaponPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCallback
 {
     private const string PrefabName = "WeaponPickup";
 
@@ -22,6 +24,8 @@ public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
     private int magazineAmmo;
     private int reserveAmmo;
     private bool taken;
+    private int spawnMatch;
+    private int spawnRound;
 
     public GunDefinition Gun { get { return gun; } }
     public int MagazineAmmo { get { return magazineAmmo; } }
@@ -35,8 +39,10 @@ public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
     public static void Spawn(GunDefinition gunToSpawn, int magazine, int reserve,
         Vector3 position, Vector3 throwVelocity)
     {
+        if (gunToSpawn == null || (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient)) return;
         Quaternion rotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 90f);
-        object[] data = new object[] { gunToSpawn.GunName, magazine, reserve, throwVelocity };
+        object[] data = new object[] { gunToSpawn.GunName, magazine, reserve, throwVelocity,
+            RoundCombatContext.MatchIndex, RoundCombatContext.Number };
 
         if (PhotonNetwork.InRoom)
         {
@@ -46,7 +52,10 @@ public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
 
         // Sin conexion: se crea normal.
         WeaponPickup prefab = Resources.Load<WeaponPickup>(PrefabName);
+        if (prefab == null) { Debug.LogError("Falta Resources/WeaponPickup.prefab."); return; }
         WeaponPickup pickup = Instantiate(prefab, position, rotation);
+        pickup.spawnMatch = RoundCombatContext.MatchIndex;
+        pickup.spawnRound = RoundCombatContext.Number;
         pickup.Setup(gunToSpawn, magazine, reserve, throwVelocity);
     }
 
@@ -54,6 +63,10 @@ public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
     public void OnPhotonInstantiate(PhotonMessageInfo info)
     {
         object[] data = info.photonView.InstantiationData;
+        if (data == null || data.Length != 6 || !(data[0] is string) || !(data[1] is int) ||
+            !(data[2] is int) || !(data[3] is Vector3) || !(data[4] is int match) || !(data[5] is int round)) return;
+        spawnMatch = match;
+        spawnRound = round;
 
         GunDefinition gunFromData = GunDefinition.FindByName((string)data[0]);
         int magazine = (int)data[1];
@@ -126,7 +139,7 @@ public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
     /// <summary>Lo llama el Master Client cuando alguien la agarra.</summary>
     public void Remove()
     {
-        if (taken)
+        if (taken || (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient))
             return;
 
         taken = true;
@@ -135,5 +148,19 @@ public class WeaponPickup : MonoBehaviourPun, IPunInstantiateMagicCallback
             PhotonNetwork.Destroy(gameObject);
         else
             Destroy(gameObject);
+    }
+
+    public bool CanCollect(Transform player, float distance)
+    {
+        return !taken && gun != null && player != null && player.gameObject.scene == gameObject.scene &&
+            (!PhotonNetwork.InRoom || (spawnMatch == RoundCombatContext.MatchIndex && spawnRound == RoundCombatContext.Number)) &&
+            (player.position - transform.position).sqrMagnitude <= distance * distance &&
+            PowerUpPickup.HasLineOfSight(player, transform);
+    }
+
+    public override void OnMasterClientSwitched(Player master)
+    {
+        Rigidbody body = GetComponent<Rigidbody>();
+        body.isKinematic = !photonView.IsMine;
     }
 }

@@ -1,5 +1,4 @@
 using Photon.Pun;
-using Shooter.Players;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -97,8 +96,10 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
     // ---------- Componentes ----------
     private CharacterController controller;
-    private ShooterPlayer shooterPlayer;
     private PlayerHealth health;
+    private NetworkPlayerStats stats;
+    private Shooter.Players.ShooterPlayer avatar;
+    private Collider[] ownColliders;
     private PlayerWeaponController weapon;
 
     // ---------- Input ----------
@@ -142,7 +143,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     public bool IsSliding { get { return isSliding; } }
     public bool IsWallRunning { get { return isWallRunning; } }
     public float CrouchAmount { get { return crouchAmount; } }
-    public float WalkSpeed { get { return walkSpeed; } }
+    public float WalkSpeed { get { return walkSpeed * (stats != null ? stats.SpeedMultiplier : 1f); } }
     public int JumpCount { get { return jumpCount; } }
     public int WallJumpCount { get { return wallJumpCount; } }
     public bool IsLocal { get { return IsLocalPlayer; } }
@@ -167,11 +168,30 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         get { return !PhotonNetwork.InRoom || photonView.IsMine; }
     }
 
+    public void ResetAt(Pose pose)
+    {
+        bool wasEnabled = controller.enabled;
+        controller.enabled = false;
+        transform.SetPositionAndRotation(pose.position, pose.rotation);
+        velocity = Vector3.zero;
+        moveInput = Vector2.zero;
+        pitch = crouchAmount = networkCrouchAmount = leanAmount = networkLeanAmount = 0f;
+        jumpBufferTimer = coyoteTimer = slideCooldownTimer = wallRunTimer = wallRunLockTimer = 0f;
+        isSliding = isWallRunning = jumpPressedThisFrame = crouchHeld = false;
+        wallJumpsLeft = maxWallJumps;
+        if (cameraPivot != null) cameraPivot.localRotation = Quaternion.identity;
+        ApplyCrouchShape();
+        ApplyLean();
+        controller.enabled = wasEnabled;
+        if (wasEnabled) IgnoreOwnColliders();
+    }
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
-        shooterPlayer = GetComponent<ShooterPlayer>();
         health = GetComponent<PlayerHealth>();
+        stats = GetComponent<NetworkPlayerStats>();
+        avatar = GetComponent<Shooter.Players.ShooterPlayer>();
         weapon = GetComponent<PlayerWeaponController>();
 
         if (cameraPivot != null)
@@ -179,17 +199,24 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
         // El CharacterController no tiene que chocar con los colliders de su propio
         // cuerpo (por ejemplo la cabeza, que se usa para los headshots).
-        Collider[] myColliders = GetComponentsInChildren<Collider>(true);
-        for (int i = 0; i < myColliders.Length; i++)
+        ownColliders = GetComponentsInChildren<Collider>(true);
+        IgnoreOwnColliders();
+    }
+
+    public void IgnoreOwnColliders()
+    {
+        if (controller == null || ownColliders == null) return;
+        for (int i = 0; i < ownColliders.Length; i++)
         {
-            if (myColliders[i] != controller)
-                Physics.IgnoreCollision(controller, myColliders[i]);
+            if (ownColliders[i] != null && ownColliders[i] != controller)
+                Physics.IgnoreCollision(controller, ownColliders[i]);
         }
     }
 
     private void Start()
     {
         wallJumpsLeft = maxWallJumps;
+        if (avatar != null) return; // ShooterPlayer administra cámara, listener y disponibilidad de la ronda.
 
         // Solo el jugador local usa su camara y su "oido" (AudioListener).
         // Si no, cada jugador veria por la camara de otro.
@@ -223,19 +250,12 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             return;
         }
 
-        if (health != null && health.IsDead)
-        {
-            velocity = Vector3.zero;
-            return;
-        }
-
-        // ShooterPlayer owns round/lobby eligibility; this component remains the
-        // sole movement controller and only reads input while that state allows it.
-        if (shooterPlayer != null && !shooterPlayer.CanControl)
+        if (!controller.enabled || (health != null && health.IsDead) ||
+            (avatar != null && (!avatar.CanControl || Shooter.Flow.ShooterFlowHud.IsLeaveOpen ||
+                Shooter.Chat.RoomTextChat.IsEditing || Cursor.lockState != CursorLockMode.Locked)))
         {
             velocity = Vector3.zero;
             moveInput = Vector2.zero;
-            crouchHeld = false;
             jumpPressedThisFrame = false;
             return;
         }
@@ -447,6 +467,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         else
         {
             float targetSpeed = Mathf.Lerp(walkSpeed, crouchSpeed, crouchAmount);
+            targetSpeed *= stats != null ? stats.SpeedMultiplier : 1f;
 
             // Apuntando caminas mas lento (cada arma dice cuanto).
             if (IsAiming())
@@ -477,7 +498,8 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             if (Vector3.Dot(alongWall, transform.forward) < 0f)
                 alongWall = -alongWall;
 
-            float speed = Mathf.Max(flatVelocity.magnitude, walkSpeed);
+            float speed = Mathf.Min(Mathf.Max(flatVelocity.magnitude, WalkSpeed), maxAirSpeed *
+                (stats != null ? stats.SpeedMultiplier : 1f));
             flatVelocity = alongWall * speed;
 
             // Un empujoncito hacia la pared para no despegarse.
@@ -491,13 +513,13 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             {
                 // En el aire podes redirigir la velocidad que ya tenes, pero no ganar de mas.
                 float currentSpeed = flatVelocity.magnitude;
-                float targetSpeed = Mathf.Max(currentSpeed, walkSpeed);
+                float targetSpeed = Mathf.Max(currentSpeed, WalkSpeed);
                 Vector3 wishVelocity = wishDirection * targetSpeed;
                 flatVelocity = Vector3.MoveTowards(flatVelocity, wishVelocity, airAcceleration * dt);
             }
 
             // Techo de velocidad: esto es lo que evita que el juego se vuelva un caos.
-            flatVelocity = Vector3.ClampMagnitude(flatVelocity, maxAirSpeed);
+            flatVelocity = Vector3.ClampMagnitude(flatVelocity, maxAirSpeed * (stats != null ? stats.SpeedMultiplier : 1f));
         }
 
         velocity.x = flatVelocity.x;

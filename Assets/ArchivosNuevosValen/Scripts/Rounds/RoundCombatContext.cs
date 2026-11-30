@@ -13,16 +13,32 @@ namespace Shooter.Rounds
         public static bool Enabled => RoundManager.Active != null && RoundManager.Active.UsesCombatHealth;
         public static RoundPhase Phase => RoundManager.Active != null ? RoundManager.Active.Phase : RoundPhase.Waiting;
 
-        public static bool CanLocalPlay => RoundManager.Active == null || (Enabled && RoundManager.Active.CanLocalPlay);
+        public static bool CanLocalPlay => !PhotonNetwork.InRoom || RoundManager.Active == null || (Enabled && RoundManager.Active.CanLocalPlay);
 
         public static bool CanPlay(int actor)
         {
-            return RoundManager.Active == null || (Enabled && RoundManager.Active.CanActorPlay(actor));
+            return !PhotonNetwork.InRoom || RoundManager.Active == null || (Enabled && RoundManager.Active.CanActorPlay(actor));
         }
 
         public static bool Accepts(int match, int round, int actor)
         {
-            return IsCurrentRound(match, round) && CanPlay(actor);
+            return match == MatchIndex && round == Number && CanPlay(actor);
+        }
+
+        // Una escritura de combate/pickup debe pertenecer a la misma ronda y fase del servidor.
+        public static bool WriteState(Hashtable properties)
+        {
+            if (!PhotonNetwork.InRoom) return true;
+            if (!PhotonNetwork.IsMasterClient) return false;
+            if (RoundManager.Active == null)
+                return PhotonNetwork.CurrentRoom.SetCustomProperties(properties);
+            return WriteAsMaster(properties, MatchIndex, Number);
+        }
+
+        public static bool IsMasterResetConfirmed(int actor, int match, int round)
+        {
+            return PhotonNetwork.InRoom && HasToken(PhotonNetwork.CurrentRoom.CustomProperties,
+                GetResetKey(actor), match, round);
         }
 
         // INTEGRATION: call from PlayerHealth on the Master Client.

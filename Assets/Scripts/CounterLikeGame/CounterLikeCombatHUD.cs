@@ -10,6 +10,7 @@ public sealed class CounterLikeCombatHUD : MonoBehaviourPun
 
     private PlayerHealth health;
     private PlayerWeaponController weapon;
+    private NetworkPlayerStats stats;
 
     private bool IsLocalPlayer => !PhotonNetwork.InRoom || photonView.IsMine;
 
@@ -17,6 +18,7 @@ public sealed class CounterLikeCombatHUD : MonoBehaviourPun
     {
         health = GetComponent<PlayerHealth>();
         weapon = GetComponent<PlayerWeaponController>();
+        stats = GetComponent<NetworkPlayerStats>();
     }
 
     private void OnGUI()
@@ -24,8 +26,8 @@ public sealed class CounterLikeCombatHUD : MonoBehaviourPun
         if (!IsLocalPlayer)
             return;
 
-        float y = Screen.height - panelPosition.y - 76f;
-        GUI.Box(new Rect(panelPosition.x, y, panelWidth, 68f), GUIContent.none);
+        float y = Screen.height - panelPosition.y - 122f;
+        GUI.Box(new Rect(panelPosition.x, y, panelWidth, 114f), GUIContent.none);
 
         float currentHealth = health != null ? health.CurrentHealth : 0f;
         float maximumHealth = health != null ? health.MaximumHealth : 100f;
@@ -45,6 +47,19 @@ public sealed class CounterLikeCombatHUD : MonoBehaviourPun
         GUI.Label(new Rect(panelPosition.x + 10f, y + 39f, panelWidth - 20f, 22f), ammo);
 
         DrawReloadHint(y);
+
+        if (stats != null)
+        {
+            string effects = "";
+            if (stats.SpeedSecondsRemaining > 0f) effects += $"Velocidad x{stats.SpeedMultiplier:0.#} {stats.SpeedSecondsRemaining:0}s  ";
+            if (stats.DamageSecondsRemaining > 0f) effects += $"Daño x{stats.DamageMultiplier:0.#} {stats.DamageSecondsRemaining:0}s";
+            GUI.Label(new Rect(panelPosition.x + 10f, y + 62f, panelWidth + 100f, 22f), effects);
+            if (stats.OverhealHealth > 0f)
+                GUI.Label(new Rect(panelPosition.x + 10f, y + 84f, panelWidth - 20f, 22f),
+                    $"Vida extra +{stats.OverhealHealth:0}  {stats.OverhealSecondsRemaining:0}s");
+        }
+        if (ShooterCombatLifecycle.InputAvailable && (health == null || !health.IsDead))
+            GUI.Label(new Rect(Screen.width * 0.5f - 3f, Screen.height * 0.5f - 10f, 12f, 22f), "+");
 
         if (health != null && health.IsDead)
         {

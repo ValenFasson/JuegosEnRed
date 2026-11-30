@@ -1,4 +1,5 @@
 using UnityEngine;
+using Shooter.Rounds;
 
 /// <summary>
 /// Bala que viaja por el aire. NO es un objeto de red: cada cliente crea su propia copia
@@ -32,6 +33,9 @@ public class Bullet : MonoBehaviour
     private bool canDamage;
     private int shooterActor;
     private int shotSequence;
+    private float damageMultiplier;
+    private int match;
+    private int round;
 
     private void Awake()
     {
@@ -43,7 +47,7 @@ public class Bullet : MonoBehaviour
     /// Reinicia todos los valores, porque una bala reusada trae los del disparo anterior.
     /// </summary>
     public void Launch(GunDefinition gunUsed, Vector3 direction, Transform shooterRoot, LayerMask mask,
-        bool doesDamage, int actorNumber, int sequence)
+        bool doesDamage, int actorNumber, int sequence, float multiplier = 1f, int matchIndex = 0, int roundNumber = 0)
     {
         gun = gunUsed;
         velocity = direction.normalized * gun.ProjectileSpeed;
@@ -55,6 +59,9 @@ public class Bullet : MonoBehaviour
         canDamage = doesDamage;
         shooterActor = actorNumber;
         shotSequence = sequence;
+        damageMultiplier = multiplier;
+        match = matchIndex;
+        round = roundNumber;
 
         transform.rotation = Quaternion.LookRotation(velocity);
 
@@ -65,7 +72,8 @@ public class Bullet : MonoBehaviour
 
     private void Update()
     {
-        if (gun == null)
+        if (gun == null || match != RoundCombatContext.MatchIndex || round != RoundCombatContext.Number ||
+            (canDamage && !RoundCombatContext.CanPlay(shooterActor)))
         {
             BulletPool.Return(this);
             return;
@@ -132,11 +140,11 @@ public class Bullet : MonoBehaviour
             if (target != null)
             {
                 bool headshot = target.IsHeadshot(hit.collider);
-                float damage = gun.BaseDamage;
+                float damage = gun.BaseDamage * damageMultiplier;
                 if (headshot)
                     damage *= gun.HeadshotMultiplier;
 
-                target.ApplyDamageFromMaster(damage, shooterActor, shotSequence);
+                target.ApplyDamageFromMaster(damage, shooterActor, shotSequence, match, round);
             }
         }
 

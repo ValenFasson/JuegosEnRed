@@ -497,10 +497,10 @@ MonoBehaviour:
   - FPS1
   - FPS2
   roomName: Shootergame
-  gameVersion: shooter-flow-7
+  gameVersion: shooter-flow-pickups-1
   maxPlayers: 8
   nickname: 
-  useCombatHealth: 0
+  useCombatHealth: 1
   lobbyCountdownSeconds: 15
   resultsSeconds: 8
   loadTimeoutSeconds: 60
