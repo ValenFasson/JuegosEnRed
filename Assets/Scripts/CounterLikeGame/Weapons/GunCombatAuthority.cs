@@ -33,6 +33,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     private NetworkPlayerStats stats;
     private int lastSequence;
     private int lastEquipment = -1;
+    private int lastShotSoundSequence; // ultimo disparo ajeno que ya sono
 
     private bool IsAuthority => !PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient;
 
@@ -146,8 +147,10 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
         // El disparo de otro jugador: lo escuchamos en 3D desde su posicion.
         // (El que dispara ya escucho su propio disparo en PlayerWeaponController.)
-        if (!photonView.IsMine)
+        // La escopeta manda un RPC por perdigon: el sonido va una sola vez por disparo.
+        if (!photonView.IsMine && sequence != lastShotSoundSequence)
         {
+            lastShotSoundSequence = sequence;
             PlayerSounds sounds = GetComponent<PlayerSounds>();
             if (sounds != null)
                 sounds.PlayClip(gun.Audio.Shot, 1f);

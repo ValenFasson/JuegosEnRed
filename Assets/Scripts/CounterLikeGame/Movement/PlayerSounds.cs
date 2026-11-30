@@ -78,6 +78,7 @@ public class PlayerSounds : MonoBehaviour
     private Vector3 lastPosition;
     private float distanceSinceStep;
     private float fastestFallSpeed;
+    private float lastHitTime;
 
     private void Awake()
     {
@@ -253,9 +254,17 @@ public class PlayerSounds : MonoBehaviour
     public void PlayHit(bool killed)
     {
         if (killed && kill != null)
+        {
             Play(kill, hitVolume);
-        else
-            Play(hitmarker, hitVolume);
+            return;
+        }
+
+        // La escopeta pega varios perdigones juntos: que no suenen todos a la vez.
+        if (Time.time - lastHitTime < 0.05f)
+            return;
+
+        lastHitTime = Time.time;
+        Play(hitmarker, hitVolume);
     }
 
     /// <summary>Para sonidos del arma de los otros jugadores (por ejemplo su disparo).</summary>
