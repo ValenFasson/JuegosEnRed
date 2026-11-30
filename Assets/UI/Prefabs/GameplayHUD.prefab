@@ -1264,7 +1264,7 @@ PrefabInstance:
       insertIndex: 1
       addedObject: {fileID: 5215181261926998214}
     - targetCorrespondingSourceObject: {fileID: 4759246264101921214, guid: 180c44dda5fa8f443afcbc088e0d736c, type: 3}
-      insertIndex: 2
+      insertIndex: 5
       addedObject: {fileID: 830000000005}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 180c44dda5fa8f443afcbc088e0d736c, type: 3}
