@@ -1413,6 +1413,9 @@ GameObject:
   - component: {fileID: 1114772356}
   - component: {fileID: 1114772355}
   - component: {fileID: 840000000000}
+  - component: {fileID: 840000000003}
+  - component: {fileID: 840000000002}
+  - component: {fileID: 840000000001}
   m_Layer: 0
   m_Name: ShooterFlow
   m_TagString: Untagged
@@ -1437,7 +1440,7 @@ MonoBehaviour:
   mapSceneAssets:
   - {fileID: 102900000, guid: f1656afb929c91545bdb366bf3eb1203, type: 3}
   - {fileID: 102900000, guid: 164d6c96feeafe245bf771b429a2eb0b, type: 3}
-  mapSelector: {fileID: 0}
+  mapSelector: {fileID: 840000000001}
   mainMenuScene: ShooterMainMenu
   lobbyScene: ShooterLobby
   skinSelectScene: SkinSelect
@@ -4071,6 +4074,50 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: cc581a9f1a9a4734a1cbe9b01f09d71d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Networking.PhotonShooterNetworkProvider
+--- !u!114 &840000000001
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1114772354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4a2146c290729a4a8443b840dc0d36b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.LiveOpsMapSelector
+  rotation: {fileID: 840000000002}
+--- !u!114 &840000000002
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1114772354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8c86a8fb8905542479fc757e73c36022, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::MapRotationService
+  remoteConfig: {fileID: 840000000003}
+  availableMaps:
+  - FPS1
+  - FPS2
+--- !u!114 &840000000003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1114772354}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ff35b82c738dab743bf8b17a2112e323, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShooterRemoteConfigService
+  mapRotationEnabled: 1
+  mapRotation: FPS1,FPS2
+  defaultMap: FPS1
 --- !u!224 &840000000010
 RectTransform:
   m_ObjectHideFlags: 0
