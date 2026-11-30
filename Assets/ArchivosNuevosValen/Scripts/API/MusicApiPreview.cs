@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.Networking;
 
 // Prueba educativa con la API publica de Audius.
-public sealed class MusicApiDemo : MonoBehaviour
+public sealed class MusicApiPreview : MonoBehaviour
 {
     [Serializable] private class ApiResponse { public Track[] data; }
     [Serializable] private class Artist { public string name; }

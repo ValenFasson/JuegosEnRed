@@ -4,7 +4,7 @@ using UnityEngine.Networking;
 using Photon.Pun;
 
 // Prueba independiente: DiceBear genera un PNG distinto para cada seed.
-public sealed class AvatarApiDemo : MonoBehaviourPunCallbacks
+public sealed class AvatarApiPreview : MonoBehaviourPunCallbacks
 {
     private Texture2D avatar;
     private string status = "Genera una imagen para tu perfil de jugador.";

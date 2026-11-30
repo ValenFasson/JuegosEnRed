@@ -253,6 +253,8 @@ namespace Shooter.Flow
 
             DontDestroyOnLoad(gameObject);
 
+            gameObject.AddComponent<ShooterBackgroundMusic>();
+
             loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
 
             fallbackListener = gameObject.AddComponent<AudioListener>();
