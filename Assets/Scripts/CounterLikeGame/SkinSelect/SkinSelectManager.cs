@@ -310,11 +310,17 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
 
     public override void OnConnectedToMaster()
     {
+        if (IsShooterFlow)
+            return;
+
         JoinRoom();
     }
 
     public override void OnJoinedRoom()
     {
+        if (IsShooterFlow)
+            return;
+
         // Las propiedades quedan de la partida anterior: arrancamos sin estar listos.
         SetReady(false);
         PlayerSkin.Choose(skinIndex);
@@ -323,31 +329,49 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
 
     public override void OnPlayerEnteredRoom(Player newPlayer)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnPlayerLeftRoom(Player otherPlayer)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnPlayerPropertiesUpdate(Player targetPlayer, Hashtable changedProperties)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnMasterClientSwitched(Player newMasterClient)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnJoinRoomFailed(short returnCode, string message)
     {
+        if (IsShooterFlow)
+            return;
+
         statusText.text = "No se pudo entrar: la sala esta llena o la partida ya empezo.";
     }
 
     public override void OnDisconnected(DisconnectCause cause)
     {
+        if (IsShooterFlow)
+            return;
+
         isReady = false;
         UpdateButtons();
         UpdatePlayers();
