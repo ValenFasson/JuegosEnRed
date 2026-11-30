@@ -22,6 +22,19 @@ namespace Shooter.UI
 
         private float nextRefresh;
 
+        private void Awake()
+        {
+            if (rounds == null)
+            {
+                rounds = FindFirstObjectByType<RoundManager>();
+            }
+
+            if (session == null)
+            {
+                session = FindFirstObjectByType<ShooterSession>();
+            }
+        }
+
         private void Start()
         {
             if (status != null)

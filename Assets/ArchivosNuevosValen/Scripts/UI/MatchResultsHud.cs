@@ -24,6 +24,11 @@ namespace Shooter.UI
 
         private void Awake()
         {
+            if (rounds == null)
+            {
+                rounds = FindFirstObjectByType<RoundManager>();
+            }
+
             if (panel != null)
             {
                 panel.SetActive(false);
