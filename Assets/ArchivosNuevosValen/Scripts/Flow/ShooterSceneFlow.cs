@@ -69,6 +69,7 @@ namespace Shooter.Flow
 
         [SerializeField, HideInInspector] private string mainMenuScene;
         [SerializeField, HideInInspector] private string lobbyScene;
+        [SerializeField] private string skinSelectScene = "SkinSelect";
         [SerializeField, HideInInspector] private string[] mapScenes = Array.Empty<string>();
 
         [Header("Room")]
@@ -318,7 +319,8 @@ namespace Shooter.Flow
         {
             if (fallbackListener != null)
             {
-                fallbackListener.enabled = localListener == null && SceneManager.GetActiveScene().name != mainMenuScene;
+                string activeScene = SceneManager.GetActiveScene().name;
+                fallbackListener.enabled = localListener == null && activeScene != mainMenuScene && activeScene != skinSelectScene;
             }
         }
 
@@ -475,6 +477,83 @@ namespace Shooter.Flow
             Connect();
         }
 
+        public bool BeginSkinSelection(string playerName, string requestedRoom = null)
+        {
+            if (Active != this || busy || PhotonNetwork.InRoom ||
+                SceneManager.GetActiveScene().name != mainMenuScene)
+            {
+                return false;
+            }
+
+            if (!ValidateConfiguration())
+            {
+                return false;
+            }
+
+            if (PhotonNetwork.IsConnected)
+            {
+                SetError("A network session is already active.");
+                return false;
+            }
+
+            string value = playerName?.Trim();
+            if (string.IsNullOrWhiteSpace(value) || value.Length > 24 || value.Any(char.IsControl))
+            {
+                SetError("Ingresá un nombre de hasta 24 caracteres.");
+                return false;
+            }
+
+            string room = string.IsNullOrWhiteSpace(requestedRoom) ? roomName : requestedRoom.Trim();
+            if (room.Length > 32 || room.Any(char.IsControl))
+            {
+                SetError("Ingresá una sala de hasta 32 caracteres.");
+                return false;
+            }
+
+            nickname = value;
+            selectedRoom = room;
+            ClearReconnect();
+            rejoining = false;
+            busy = true;
+            wantsMenu = false;
+            Status = "Elegí una skin para continuar.";
+
+            UnlockCursor();
+            loadingOverlay.SetVisible(false);
+            SceneManager.LoadScene(skinSelectScene);
+            return true;
+        }
+
+        public bool ContinueFromSkinSelection()
+        {
+            if (Active != this || !busy || PhotonNetwork.InRoom ||
+                SceneManager.GetActiveScene().name != skinSelectScene)
+            {
+                return false;
+            }
+
+            string playerName = nickname;
+            string room = selectedRoom;
+            busy = false;
+            ConnectAndJoin(playerName, room);
+            return busy;
+        }
+
+        public void CancelSkinSelection()
+        {
+            if (Active != this || PhotonNetwork.InRoom ||
+                SceneManager.GetActiveScene().name != skinSelectScene)
+            {
+                return;
+            }
+
+            busy = false;
+            selectedRoom = null;
+            Status = "Ready";
+            UnlockCursor();
+            SceneManager.LoadScene(mainMenuScene);
+        }
+
         public void ReconnectToMatch()
         {
             if (!CanReconnect || Active != this || PhotonNetwork.IsConnected || !ValidateConfiguration())
@@ -537,7 +616,8 @@ namespace Shooter.Flow
                 return false;
             }
 
-            if (!CanLoad(mainMenuScene) || !CanLoad(lobbyScene) || mainMenuScene == lobbyScene)
+            if (!CanLoad(mainMenuScene) || !CanLoad(skinSelectScene) || !CanLoad(lobbyScene) ||
+                mainMenuScene == skinSelectScene || skinSelectScene == lobbyScene || mainMenuScene == lobbyScene)
             {
                 SetError("Invalid menu or lobby scene.");
 
@@ -553,7 +633,7 @@ namespace Shooter.Flow
 
             foreach (string map in mapScenes)
             {
-                if (!CanLoad(map) || map == mainMenuScene || map == lobbyScene)
+                if (!CanLoad(map) || map == mainMenuScene || map == skinSelectScene || map == lobbyScene)
                 {
                     SetError($"Invalid map: {map}");
 

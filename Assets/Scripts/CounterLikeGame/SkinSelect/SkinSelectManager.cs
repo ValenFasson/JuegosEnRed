@@ -9,12 +9,9 @@ using UnityEngine.UI;
 /// <summary>
 /// Pantalla de seleccion de skin, antes de la partida.
 ///
-/// - Se conecta a Photon y entra a la sala (la misma que usa CounterLikeTestBootstrap).
-/// - Las flechas cambian la skin. "Listo" la confirma y "Cancelar" deja elegir de nuevo.
-/// - La skin y si esta listo se guardan en las Custom Properties de cada jugador: Photon se
-///   las manda solo a los demas, asi que no hay RPCs.
-/// - Cuando estan todos listos, el Master Client carga la partida y los demas lo siguen
-///   (AutomaticallySyncScene).
+/// - En el flujo Shooter, permite elegir una skin antes de conectar y entrar al lobby.
+/// - Sin ShooterSceneFlow activo, conserva el modo de prueba independiente con Photon.
+/// - Las flechas cambian la skin; PlayerSkin conserva la seleccion para el prefab de jugador.
 /// </summary>
 public class SkinSelectManager : MonoBehaviourPunCallbacks
 {
@@ -53,6 +50,8 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
     private int skinIndex;
     private bool isReady;
     private Coroutine startRoutine;
+    private Shooter.Flow.ShooterSceneFlow SceneFlow => Shooter.Flow.ShooterSceneFlow.Active;
+    private bool IsShooterFlow => SceneFlow != null;
 
     private void Start()
     {
@@ -67,8 +66,24 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
 
         ShowSkin();
         UpdateButtons();
+
+        if (IsShooterFlow)
+        {
+            statusText.text = SceneFlow.Status;
+            playersReadyText.text = "Elegí una skin para continuar";
+            for (int i = 0; i < otherDisplays.Length; i++)
+                otherDisplays[i].Show(null);
+            return;
+        }
+
         UpdatePlayers();
         Connect();
+    }
+
+    private void Update()
+    {
+        if (IsShooterFlow)
+            statusText.text = SceneFlow.Status;
     }
 
     // =====================================================================
@@ -111,11 +126,33 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
 
     private void Ready()
     {
+        if (IsShooterFlow)
+        {
+            PlayerSkin.Choose(skinIndex);
+            isReady = true;
+            UpdateButtons();
+
+            if (!SceneFlow.ContinueFromSkinSelection())
+            {
+                isReady = false;
+                UpdateButtons();
+                statusText.text = SceneFlow.Status;
+            }
+
+            return;
+        }
+
         SetReady(true);
     }
 
     private void CancelReady()
     {
+        if (IsShooterFlow)
+        {
+            SceneFlow.CancelSkinSelection();
+            return;
+        }
+
         SetReady(false);
     }
 
@@ -137,8 +174,11 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
     {
         previousButton.interactable = !isReady;
         nextButton.interactable = !isReady;
-        readyButton.interactable = !isReady && PhotonNetwork.InRoom;
-        cancelButton.gameObject.SetActive(isReady);
+        readyButton.interactable = !isReady && (IsShooterFlow || PhotonNetwork.InRoom);
+        cancelButton.gameObject.SetActive(IsShooterFlow || isReady);
+
+        if (readyText != null)
+            readyText.text = IsShooterFlow ? "Continuar" : "Listo";
 
         skinNameText.color = isReady ? selectedColor : normalColor;
         skinNameText.fontStyle = isReady ? FontStyles.Underline : FontStyles.Normal;
