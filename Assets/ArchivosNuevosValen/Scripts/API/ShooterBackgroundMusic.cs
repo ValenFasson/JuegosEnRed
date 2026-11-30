@@ -10,6 +10,8 @@ using Hashtable = ExitGames.Client.Photon.Hashtable;
 // El Master comparte la pista y el reloj; cada cliente la descarga desde Wikimedia.
 public sealed class ShooterBackgroundMusic : MonoBehaviour
 {
+    private enum MusicContext { None, Lobby, Match }
+
     [Serializable] private sealed class Response { public Query query; }
     [Serializable] private sealed class Query { public Page[] pages; }
     [Serializable] private sealed class Page { public ImageInfo[] imageinfo; }
@@ -28,6 +30,7 @@ public sealed class ShooterBackgroundMusic : MonoBehaviour
     private bool attempted;
     private int selectedTrack = -1;
     private int selectedMatch = -1;
+    private MusicContext activeContext;
     private double startTime;
     private float nextProposal;
 
@@ -43,31 +46,42 @@ public sealed class ShooterBackgroundMusic : MonoBehaviour
     private void Update()
     {
         ShooterSceneFlow flow = ShooterSceneFlow.Active;
-        bool playing = PhotonNetwork.InRoom && flow != null &&
-            flow.Phase == MatchFlowPhase.InMatch &&
+        bool inTargetScene = flow != null &&
             SceneManager.GetActiveScene().name == flow.TargetScene;
-        if (!playing)
+        MusicContext context = !PhotonNetwork.InRoom || !inTargetScene
+            ? MusicContext.None
+            : flow.IsLobbyActive
+                ? MusicContext.Lobby
+                : flow.Phase == MatchFlowPhase.InMatch
+                    ? MusicContext.Match
+                    : MusicContext.None;
+
+        if (context == MusicContext.None)
         {
-            if (source.isPlaying) source.Stop();
-            if (loading != null) { StopCoroutine(loading); loading = null; }
-            attempted = false;
-            if (!PhotonNetwork.InRoom) selectedMatch = -1;
+            if (activeContext != MusicContext.None)
+            {
+                ResetTrack();
+                activeContext = MusicContext.None;
+                selectedMatch = -1;
+            }
             return;
         }
-        if (flow.MatchIndex != selectedMatch)
+
+        int matchIndex = context == MusicContext.Match ? flow.MatchIndex : -1;
+        if (context != activeContext || matchIndex != selectedMatch)
         {
-            selectedMatch = flow.MatchIndex;
-            selectedTrack = -1;
-            if (loading != null) { StopCoroutine(loading); loading = null; }
-            if (source.isPlaying) source.Stop();
-            source.clip = null;
-            if (downloadedClip != null) { Destroy(downloadedClip); downloadedClip = null; }
-            attempted = false;
+            ResetTrack();
+            activeContext = context;
+            selectedMatch = matchIndex;
             nextProposal = 0f;
         }
 
-        string trackKey = "music.track." + selectedMatch;
-        string timeKey = "music.start." + selectedMatch;
+        string trackKey = context == MusicContext.Lobby
+            ? "music.lobby.track"
+            : "music.track." + selectedMatch;
+        string timeKey = context == MusicContext.Lobby
+            ? "music.lobby.start"
+            : "music.start." + selectedMatch;
         Hashtable room = PhotonNetwork.CurrentRoom.CustomProperties;
         if (!room.TryGetValue(trackKey, out object trackValue) || !(trackValue is int sharedTrack) ||
             sharedTrack < 0 || sharedTrack >= TrackTitles.Length || !room.TryGetValue(timeKey, out object timeValue))
@@ -75,7 +89,12 @@ public sealed class ShooterBackgroundMusic : MonoBehaviour
             if (PhotonNetwork.IsMasterClient && Time.realtimeSinceStartup >= nextProposal)
             {
                 int previous = -1;
-                if (room.TryGetValue("music.track." + (selectedMatch - 1), out object last) && last is int lastTrack &&
+                string previousKey = context == MusicContext.Lobby
+                    ? "music.track." + flow.MatchIndex
+                    : selectedMatch == 0
+                        ? "music.lobby.track"
+                        : "music.track." + (selectedMatch - 1);
+                if (room.TryGetValue(previousKey, out object last) && last is int lastTrack &&
                     lastTrack >= 0 && lastTrack < TrackTitles.Length) previous = lastTrack;
                 int choice = previous < 0 ? UnityEngine.Random.Range(0, TrackTitles.Length) : UnityEngine.Random.Range(0, TrackTitles.Length - 1);
                 if (previous >= 0 && choice >= previous) choice++;
@@ -89,16 +108,23 @@ public sealed class ShooterBackgroundMusic : MonoBehaviour
         if (selectedTrack != sharedTrack)
         {
             selectedTrack = sharedTrack;
-            if (loading != null) { StopCoroutine(loading); loading = null; }
-            if (source.isPlaying) source.Stop();
-            source.clip = null;
-            if (downloadedClip != null) { Destroy(downloadedClip); downloadedClip = null; }
-            attempted = false;
+            ResetTrack();
+            selectedTrack = sharedTrack;
         }
         if (source.isPlaying || attempted) return;
         attempted = true;
         if (downloadedClip != null) PlayAtSharedTime();
         else loading = StartCoroutine(LoadMusic(TrackTitles[selectedTrack]));
+    }
+
+    private void ResetTrack()
+    {
+        if (loading != null) { StopCoroutine(loading); loading = null; }
+        if (source.isPlaying) source.Stop();
+        source.clip = null;
+        if (downloadedClip != null) { Destroy(downloadedClip); downloadedClip = null; }
+        selectedTrack = -1;
+        attempted = false;
     }
 
     private IEnumerator LoadMusic(string title)
