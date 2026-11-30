@@ -448,6 +448,7 @@ namespace Shooter.Flow
         }
 
 
+
         private static string GetLocalizedFlowStatus(string message)
         {
             if (string.IsNullOrEmpty(message))
@@ -468,6 +469,60 @@ namespace Shooter.Flow
 
                 case "Connection lost":
                     return Localize("ConnectionLost");
+
+                case "A network session is already active.":
+                    return Localize("SessionAlreadyActive");
+
+                case "Configure the Photon AppId.":
+                    return Localize("PhotonAppIdMissing");
+
+                case "Ingresá un nombre de hasta 24 caracteres.":
+                    return Localize("InvalidNickname");
+
+                case "Ingresá una sala de hasta 32 caracteres.":
+                    return Localize("InvalidRoomName");
+
+                case "Connection request failed.":
+                    return Localize("ConnectionFailed");
+
+                case "Room request failed.":
+                    return Localize("RoomRequestFailed");
+
+                case "La sala está llena.":
+                    return Localize("RoomFull");
+
+                case "Leaving room":
+                    return Localize("LeavingRoom");
+
+                case "No se pudo solicitar la reconexión.":
+                    return Localize("ReconnectionRequestFailed");
+
+                case "La partida anterior ya no está disponible.":
+                    return Localize("PreviousMatchUnavailable");
+
+                case "No se pudo preparar la reconexión.":
+                    return Localize("ReconnectionPreparationFailed");
+
+                case "Player properties initialization failed.":
+                    return Localize("PlayerInitializationFailed");
+
+                case "Match interrupted.":
+                    return Localize("MatchInterruptedStatus");
+
+                case "Invalid room configuration.":
+                    return Localize("InvalidRoomConfiguration");
+
+                case "Invalid menu or lobby scene.":
+                    return Localize("InvalidMenuOrLobby");
+
+                case "Invalid map list.":
+                    return Localize("InvalidMapList");
+
+                case "Invalid map selector.":
+                    return Localize("InvalidMapSelector");
+
+                case "Incompatible room configuration.":
+                    return Localize("IncompatibleRoom");
             }
 
             if (message.StartsWith("Joining "))
@@ -491,8 +546,72 @@ namespace Shooter.Flow
                     message.Substring("Disconnected: ".Length));
             }
 
+            if (message.StartsWith("Join failed "))
+            {
+                return Localize(
+                    "JoinFailed",
+                    message.Substring("Join failed ".Length));
+            }
+
+            if (message.StartsWith("Create failed "))
+            {
+                return Localize(
+                    "CreateFailed",
+                    message.Substring("Create failed ".Length));
+            }
+
+            if (message.StartsWith("Invalid map: "))
+            {
+                return Localize(
+                    "InvalidMap",
+                    message.Substring("Invalid map: ".Length));
+            }
+
+            if (message.StartsWith("Invalid map "))
+            {
+                return Localize(
+                    "InvalidMap",
+                    message.Substring("Invalid map ".Length));
+            }
+
+            if (message.StartsWith("Map ") &&
+                message.EndsWith(" initialization timed out."))
+            {
+                string map = message.Substring(
+                    "Map ".Length,
+                    message.Length -
+                    "Map ".Length -
+                    " initialization timed out.".Length);
+
+                return Localize("MapInitializationTimeout", map);
+            }
+
+            if (message.StartsWith("Scene ") &&
+                message.EndsWith(" was not loaded in time."))
+            {
+                string scene = message.Substring(
+                    "Scene ".Length,
+                    message.Length -
+                    "Scene ".Length -
+                    " was not loaded in time.".Length);
+
+                return Localize("SceneLoadTimeout", scene);
+            }
+
+            if (message.StartsWith("Player initialization timed out in ") &&
+                message.EndsWith("."))
+            {
+                string scene = message.Substring(
+                    "Player initialization timed out in ".Length,
+                    message.Length -
+                    "Player initialization timed out in ".Length - 1);
+
+                return Localize("PlayerInitializationTimeout", scene);
+            }
+
             return message;
         }
+
 
 
         private void RefreshStatus(ShooterSceneFlow flow)

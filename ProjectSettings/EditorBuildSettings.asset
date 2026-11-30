@@ -5,7 +5,7 @@ EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
   m_Scenes:
-  - enabled: 1
+  - enabled: 0
     path: Assets/Scenes/CounterLikeGame/SkinSelect.unity
     guid: dfbdcd0ef5124d546a84e2f300b26668
   - enabled: 0

@@ -315,6 +315,138 @@ MonoBehaviour:
     m_Key: PlayerName
     m_Metadata:
       m_Items: []
+  - m_Id: 342704891559936
+    m_Key: MatchAborted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 342766585577472
+    m_Key: NextMatchCountdown
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351140710645760
+    m_Key: VoiceWaitingAvatar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351171840770048
+    m_Key: VoiceClientNotFound
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351208834531328
+    m_Key: VoiceConnecting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351255244505088
+    m_Key: VoiceWaitingRecorder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351284235534336
+    m_Key: VoiceNoMicrophone
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351314262556672
+    m_Key: VoiceTransmitting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351342288896000
+    m_Key: VoiceConnected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354537165750272
+    m_Key: SessionAlreadyActive
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354572544704512
+    m_Key: PhotonAppIdMissing
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354596955553792
+    m_Key: InvalidNickname
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354621852942336
+    m_Key: InvalidRoomName
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354648310611968
+    m_Key: ConnectionFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354684272574464
+    m_Key: RoomRequestFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354738295209984
+    m_Key: RoomFull
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354760814428160
+    m_Key: LeavingRoom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354844423684096
+    m_Key: ReconnectionRequestFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354872705875968
+    m_Key: PreviousMatchUnavailable
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354899826245632
+    m_Key: ReconnectionPreparationFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354926409744384
+    m_Key: PlayerInitializationFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354956772311040
+    m_Key: MatchInterruptedStatus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355032018124800
+    m_Key: InvalidRoomConfiguration
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355065639665664
+    m_Key: InvalidMenuOrLobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355102503403520
+    m_Key: InvalidMapList
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355140973559808
+    m_Key: InvalidMapSelector
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355206027214848
+    m_Key: IncompatibleRoom
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355232212254720
+    m_Key: InvalidMap
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355274012688384
+    m_Key: JoinFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355313330094080
+    m_Key: CreateFailed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355344036593664
+    m_Key: MapInitializationTimeout
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355383282696192
+    m_Key: SceneLoadTimeout
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355437666041856
+    m_Key: PlayerInitializationTimeout
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

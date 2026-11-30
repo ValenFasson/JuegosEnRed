@@ -77,7 +77,8 @@ MonoBehaviour:
   - m_Id: 319012211982336
     m_Localized: Loading...
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 5861691774575837367
   - m_Id: 319047393804288
     m_Localized: Connecting...
     m_Metadata:
@@ -267,7 +268,7 @@ MonoBehaviour:
       m_Items:
       - rid: 5861691774575837367
   - m_Id: 338176041484288
-    m_Localized: Round {0} \| {1}
+    m_Localized: Round {0} | {1}
     m_Metadata:
       m_Items:
       - rid: 5861691774575837367
@@ -336,6 +337,145 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5861691774575837367
+  - m_Id: 342704891559936
+    m_Localized: Match interrupted
+    m_Metadata:
+      m_Items: []
+  - m_Id: 342766585577472
+    m_Localized: Next match in {0}s
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 351140710645760
+    m_Localized: Waiting for avatar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351171840770048
+    m_Localized: Voice client not found
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351208834531328
+    m_Localized: 'Connecting voice: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 351255244505088
+    m_Localized: Waiting for recorder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351284235534336
+    m_Localized: No microphone input
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351314262556672
+    m_Localized: Transmitting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351342288896000
+    m_Localized: Connected
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354537165750272
+    m_Localized: A network session is already active.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354572544704512
+    m_Localized: Configure the Photon AppId.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354596955553792
+    m_Localized: Enter a name of up to 24 characters.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354621852942336
+    m_Localized: Enter a room name of up to 32 characters.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354648310611968
+    m_Localized: Connection request failed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354684272574464
+    m_Localized: Room request failed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354738295209984
+    m_Localized: The room is full.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354760814428160
+    m_Localized: Leaving room...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354844423684096
+    m_Localized: Could not request reconnection.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354872705875968
+    m_Localized: The previous match is no longer available.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354899826245632
+    m_Localized: Could not prepare reconnection.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354926409744384
+    m_Localized: Player initialization failed.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354956772311040
+    m_Localized: Match interrupted.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355032018124800
+    m_Localized: Invalid room configuration.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355065639665664
+    m_Localized: Invalid menu or lobby scene.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355102503403520
+    m_Localized: Invalid map list.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355140973559808
+    m_Localized: Invalid map selector.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355206027214848
+    m_Localized: Incompatible room configuration.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355232212254720
+    m_Localized: 'Invalid map: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 355274012688384
+    m_Localized: Join failed {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 355313330094080
+    m_Localized: Room creation failed {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 355344036593664
+    m_Localized: Map {0} initialization timed out.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355383282696192
+    m_Localized: Scene {0} was not loaded in time.
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 355437666041856
+    m_Localized: Player initialization timed out in {0}.
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
   references:
     version: 2
     RefIds:
@@ -363,3 +503,11 @@ MonoBehaviour:
         - id: 338603755634688
         - id: 338639654682624
         - id: 339313918410752
+        - id: 342766585577472
+        - id: 351208834531328
+        - id: 319012211982336
+        - id: 355232212254720
+        - id: 355274012688384
+        - id: 355313330094080
+        - id: 355383282696192
+        - id: 355437666041856

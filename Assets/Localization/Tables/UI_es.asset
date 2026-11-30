@@ -75,7 +75,8 @@ MonoBehaviour:
   - m_Id: 319012211982336
     m_Localized: Cargando...
     m_Metadata:
-      m_Items: []
+      m_Items:
+      - rid: 5861691774575837368
   - m_Id: 319047393804288
     m_Localized: Conectando...
     m_Metadata:
@@ -267,7 +268,7 @@ MonoBehaviour:
       m_Items:
       - rid: 5861691774575837368
   - m_Id: 338176041484288
-    m_Localized: Ronda {0} \| {1}
+    m_Localized: Ronda {0} | {1}
     m_Metadata:
       m_Items:
       - rid: 5861691774575837368
@@ -336,6 +337,145 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5861691774575837368
+  - m_Id: 342704891559936
+    m_Localized: Partida interrumpida
+    m_Metadata:
+      m_Items: []
+  - m_Id: 342766585577472
+    m_Localized: Siguiente partida en {0}s
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 351140710645760
+    m_Localized: Esperando avatar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351171840770048
+    m_Localized: Cliente de voz no encontrado
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351208834531328
+    m_Localized: 'Conectando voz: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 351255244505088
+    m_Localized: Esperando Recorder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351284235534336
+    m_Localized: "Micr\xF3fono sin se\xF1al de captura"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351314262556672
+    m_Localized: Transmitiendo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351342288896000
+    m_Localized: Conectada
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354537165750272
+    m_Localized: "Ya hay una sesi\xF3n activa."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354572544704512
+    m_Localized: "Configur\xE1 el AppId de Photon."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354596955553792
+    m_Localized: "Ingres\xE1 un nombre de hasta 24 caracteres."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354621852942336
+    m_Localized: "Ingres\xE1 una sala de hasta 32 caracteres."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354648310611968
+    m_Localized: "Error al solicitar la conexi\xF3n."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354684272574464
+    m_Localized: Error al solicitar la sala.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354738295209984
+    m_Localized: "La sala est\xE1 llena."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354760814428160
+    m_Localized: Saliendo de la sala...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354844423684096
+    m_Localized: "No se pudo solicitar la reconexi\xF3n."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354872705875968
+    m_Localized: "La partida anterior ya no est\xE1 disponible."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354899826245632
+    m_Localized: "No se pudo preparar la reconexi\xF3n."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354926409744384
+    m_Localized: Error al inicializar el jugador.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354956772311040
+    m_Localized: Partida interrumpida.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355032018124800
+    m_Localized: "Configuraci\xF3n de sala inv\xE1lida."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355065639665664
+    m_Localized: "Escena de men\xFA o lobby inv\xE1lida."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355102503403520
+    m_Localized: "Lista de mapas inv\xE1lida."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355140973559808
+    m_Localized: "Selector de mapas inv\xE1lido."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355206027214848
+    m_Localized: "Configuraci\xF3n de sala incompatible."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355232212254720
+    m_Localized: "Mapa inv\xE1lido: {0}"
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355274012688384
+    m_Localized: 'Error al ingresar: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355313330094080
+    m_Localized: 'Error al crear la sala: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355344036593664
+    m_Localized: "Se agot\xF3 el tiempo de inicializaci\xF3n del mapa {0}."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355383282696192
+    m_Localized: "La escena {0} no se carg\xF3 a tiempo."
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355437666041856
+    m_Localized: "Se agot\xF3 el tiempo de inicializaci\xF3n del jugador en {0}."
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
   references:
     version: 2
     RefIds:
@@ -363,3 +503,11 @@ MonoBehaviour:
         - id: 338603755634688
         - id: 338639654682624
         - id: 339313918410752
+        - id: 342766585577472
+        - id: 351208834531328
+        - id: 319012211982336
+        - id: 355232212254720
+        - id: 355274012688384
+        - id: 355313330094080
+        - id: 355383282696192
+        - id: 355437666041856

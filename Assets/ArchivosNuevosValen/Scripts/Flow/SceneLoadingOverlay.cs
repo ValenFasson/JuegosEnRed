@@ -1,6 +1,8 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Components;
 
 namespace Shooter.Flow
 {
@@ -49,11 +51,18 @@ namespace Shooter.Flow
 
             TextMeshProUGUI text = label.GetComponent<TextMeshProUGUI>();
 
-            text.text = "Cargando...";
             text.fontSize = 48f;
             text.color = Color.white;
             text.alignment = TextAlignmentOptions.Center;
             text.raycastTarget = false;
+
+            LocalizeStringEvent localizedText = label.AddComponent<LocalizeStringEvent>();
+
+            localizedText.StringReference = new LocalizedString("UI", "Loading");
+            localizedText.OnUpdateString.AddListener(value =>
+            {
+                text.text = value;
+            });
 
             SetVisible(false);
         }
