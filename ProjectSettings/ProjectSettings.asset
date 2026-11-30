@@ -147,6 +147,7 @@ PlayerSettings:
   bundleVersion: 0.1.0
   preloadedAssets:
   - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
+  - {fileID: 11400000, guid: 61b74ca5a710d554ca408b95b78d1c0c, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   m_HolographicPauseOnTrackingLoss: 1
@@ -953,11 +954,11 @@ PlayerSettings:
   captureStartupLogs: {}
   activeInputHandler: 1
   windowsGamepadBackendHint: 0
-  cloudProjectId: c6363c33-fa68-481b-82a9-5a44ee130121
+  cloudProjectId: 6f01923f-429a-44bd-b44f-58655faccab6
   framebufferDepthMemorylessMode: 0
   qualitySettingsNames: []
   projectName: JuegoEnRed
-  organizationId: valenfasson
+  organizationId: maurop1324
   cloudEnabled: 0
   legacyClampBlendShapeWeights: 0
   hmiLoadingImage: {fileID: 0}
