@@ -18,6 +18,7 @@ namespace Shooter.Chat
     {
         [SerializeField, Min(0.1f)] private float minimumDistance = 2f;
         [SerializeField, Min(1f)] private float maximumDistance = 20f;
+        [SerializeField, Range(1f, 2f)] private float remotePlaybackGain = 1.5f;
 
         private const float RefreshInterval = 0.2f;
         private const float RetryInterval = 5f;
@@ -39,6 +40,7 @@ namespace Shooter.Chat
         private int connectRetries;
         private int micRetries;
         private bool isLocal;
+        private volatile bool boostRemotePlayback;
 
         private static string statusKey = "VoiceWaitingAvatar";
         private static object[] statusArguments = System.Array.Empty<object>();
@@ -145,6 +147,7 @@ namespace Shooter.Chat
             bool audible = !flow.IsBusy && CanSpeak(flow);
 
             audioSource.mute = isLocal || !audible;
+            boostRemotePlayback = !isLocal && audible && speaker.IsPlaying;
 
             if (!isLocal)
             {
@@ -265,6 +268,21 @@ namespace Shooter.Chat
             if (audioSource != null)
             {
                 audioSource.mute = true;
+            }
+
+            boostRemotePlayback = false;
+        }
+
+        private void OnAudioFilterRead(float[] data, int channels)
+        {
+            if (!boostRemotePlayback || remotePlaybackGain <= 1f)
+            {
+                return;
+            }
+
+            for (int i = 0; i < data.Length; i++)
+            {
+                data[i] *= remotePlaybackGain;
             }
         }
 

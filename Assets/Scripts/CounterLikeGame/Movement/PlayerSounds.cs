@@ -279,7 +279,16 @@ public class PlayerSounds : MonoBehaviour
 
     private AudioSource CreateSource()
     {
-        AudioSource source = gameObject.AddComponent<AudioSource>();
+        GameObject sourceObject = gameObject;
+        if (GetComponent<Shooter.Chat.PlayerProximityVoice>() != null)
+        {
+            // OnAudioFilterRead only supports one AudioSource on the same GameObject.
+            // Keep the FPS voice output isolated; legacy players keep their current setup.
+            sourceObject = new GameObject("Player Sound");
+            sourceObject.transform.SetParent(transform, false);
+        }
+
+        AudioSource source = sourceObject.AddComponent<AudioSource>();
         source.playOnAwake = false;
         source.rolloffMode = AudioRolloffMode.Linear;
         source.minDistance = minDistance;

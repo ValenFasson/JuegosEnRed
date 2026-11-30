@@ -22,7 +22,6 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     [Tooltip("Mano izquierda (solo se usa con doble pistola).")]
     [SerializeField] private Transform leftWeaponSocket;
     [SerializeField] private Camera aimCamera;
-    [SerializeField] private AudioSource audioSource;
 
     [Header("Agarrar armas")]
     [SerializeField] private float pickupRange = 3f;
@@ -479,11 +478,11 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         if (clip == null)
             return;
 
-        if (audioSource == null)
-            audioSource = GetComponent<AudioSource>();
+        Vector3 soundPosition = aimCamera != null
+            ? aimCamera.transform.position
+            : transform.position;
 
-        if (audioSource != null)
-            audioSource.PlayOneShot(clip);
+        AudioSource.PlayClipAtPoint(clip, soundPosition, 1f);
     }
 
     private static void PlayAnimation(Animation animation, AnimationClip clip)
