@@ -120,9 +120,9 @@ public class CameraEffects : MonoBehaviour
         Vector3 velocity = movement.Velocity;
         float flatSpeed = new Vector3(velocity.x, 0f, velocity.z).magnitude;
 
-        // Por debajo de la velocidad de caminar no cambia nada.
-        float extraSpeed = flatSpeed - movement.WalkSpeed;
-        float maxExtra = fovSpeedForMax - movement.WalkSpeed;
+        // Hasta la velocidad de sprint no cambia nada.
+        float extraSpeed = flatSpeed - movement.SprintSpeed;
+        float maxExtra = fovSpeedForMax - movement.SprintSpeed;
         float percent = Mathf.Clamp01(extraSpeed / maxExtra);
 
         float targetFov = baseFov + speedFovBonus * percent;
@@ -151,7 +151,7 @@ public class CameraEffects : MonoBehaviour
         Vector3 targetBob = Vector3.zero;
         if (walking)
         {
-            float speedPercent = flatSpeed / movement.WalkSpeed;
+            float speedPercent = flatSpeed / movement.SprintSpeed;
             bobTimer += dt * bobFrequency * speedPercent;
 
             targetBob.y = Mathf.Sin(bobTimer * 2f) * bobAmountY;

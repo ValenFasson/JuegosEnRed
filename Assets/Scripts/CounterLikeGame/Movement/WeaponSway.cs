@@ -182,7 +182,7 @@ public class WeaponSway : MonoBehaviour
         else if (movement.IsGrounded && flatSpeed > 1f)
         {
             // Balanceo en forma de "8" al caminar.
-            bobTimer += dt * bobFrequency * (flatSpeed / movement.WalkSpeed);
+            bobTimer += dt * bobFrequency * (flatSpeed / movement.SprintSpeed);
             targetOffset.x += Mathf.Cos(bobTimer) * bobAmountX;
             targetOffset.y += Mathf.Abs(Mathf.Sin(bobTimer)) * bobAmountY;
         }

@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Movimiento en primera persona rapido y liviano:
-/// caminar, saltar (con bunny hop que NO acumula velocidad), agacharse,
+/// caminar, esprintar (Shift), saltar (con bunny hop que NO acumula velocidad), agacharse,
 /// deslizarse (slide), salto en pared (wall jump) y correr por la pared (wall run).
 ///
 /// Usa un CharacterController en vez de un Rigidbody: todo se calcula a mano en Update,
@@ -22,7 +22,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     [Header("Referencias")]
     [Tooltip("Objeto que gira arriba/abajo con el mouse. La camara va adentro.")]
     [SerializeField] private Transform cameraPivot;
-    [Tooltip("El modelo visible del jugador (cuerpo + cabeza). Se achica al agacharse.")]
+    [Tooltip("El cuerpo del jugador (skin + hitbox de la cabeza). Se inclina con Q / E.")]
     [SerializeField] private Transform model;
 
     [Header("Mouse")]
@@ -38,7 +38,9 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     [SerializeField] private float leanSpeed = 7f;
 
     [Header("Caminar")]
-    [SerializeField] private float walkSpeed = 8f;
+    [SerializeField] private float walkSpeed = 5f;
+    [Tooltip("Velocidad manteniendo Shift.")]
+    [SerializeField] private float sprintSpeed = 8f;
     [SerializeField] private float crouchSpeed = 4f;
     [Tooltip("Que tan rapido llega a la velocidad maxima en el piso. Alto = respuesta instantanea.")]
     [SerializeField] private float groundAcceleration = 80f;
@@ -87,7 +89,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     [SerializeField] private int maxWallJumps = 2;
 
     [Header("Wall run")]
-    [SerializeField] private float wallRunMinSpeed = 5f;
+    [SerializeField] private float wallRunMinSpeed = 4.5f;
     [SerializeField] private float wallRunMaxTime = 1.2f;
     [Tooltip("Gravedad mientras corres por la pared (mucho menor que la normal).")]
     [SerializeField] private float wallRunGravity = 5f;
@@ -102,6 +104,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     // ---------- Input ----------
     private Vector2 moveInput;
     private bool crouchHeld;
+    private bool sprintHeld;
     private float leanInput;
     private bool jumpPressedThisFrame;
     private float jumpBufferTimer;
@@ -133,6 +136,9 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private float leanAmount;
     private float networkLeanAmount;
 
+    // De que lado esta la pared del wall run (llega por red, para la animacion).
+    private float networkWallRunSide;
+
     // ---------- Datos publicos (los leen CameraEffects y WeaponSway) ----------
     public Vector3 Velocity { get { return velocity; } }
     public Vector2 MoveInput { get { return moveInput; } }
@@ -140,9 +146,10 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     public bool IsSliding { get { return isSliding; } }
     public bool IsWallRunning { get { return isWallRunning; } }
     public float CrouchAmount { get { return crouchAmount; } }
-    public float WalkSpeed { get { return walkSpeed; } }
+    public float SprintSpeed { get { return sprintSpeed; } }
     public int JumpCount { get { return jumpCount; } }
     public int WallJumpCount { get { return wallJumpCount; } }
+    public Transform CameraPivot { get { return cameraPivot; } }
     public bool IsLocal { get { return IsLocalPlayer; } }
 
     /// <summary>-1 si la pared del wall run esta a la izquierda, 1 si esta a la derecha.</summary>
@@ -152,6 +159,9 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         {
             if (!isWallRunning)
                 return 0f;
+
+            if (!IsLocalPlayer)
+                return networkWallRunSide;
 
             if (Vector3.Dot(wallRunNormal, transform.right) > 0f)
                 return -1f;
@@ -257,6 +267,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         {
             moveInput = Vector2.zero;
             crouchHeld = false;
+            sprintHeld = false;
             return;
         }
 
@@ -271,6 +282,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         moveInput = Vector2.ClampMagnitude(new Vector2(horizontal, vertical), 1f);
 
         crouchHeld = keyboard.leftCtrlKey.isPressed || keyboard.cKey.isPressed;
+        sprintHeld = keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed;
 
         leanInput = 0f;
         if (keyboard.qKey.isPressed) leanInput -= 1f;
@@ -385,7 +397,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         velocity = new Vector3(newFlat.x, velocity.y, newFlat.z);
     }
 
-    /// <summary>Ajusta la altura del collider, del modelo y de la camara segun crouchAmount.</summary>
+    /// <summary>Ajusta la altura del collider y de la camara segun crouchAmount (el cuerpo lo agacha la animacion).</summary>
     private void ApplyCrouchShape()
     {
         float height = Mathf.Lerp(standHeight, crouchHeight, crouchAmount);
@@ -394,9 +406,6 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         // El pivot del jugador esta en los pies: el collider crece desde abajo.
         controller.height = height;
         controller.center = new Vector3(0f, height * 0.5f, 0f);
-
-        if (model != null)
-            model.localScale = new Vector3(1f, height / standHeight, 1f);
 
         if (cameraPivot != null && IsLocalPlayer)
         {
@@ -432,7 +441,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            float targetSpeed = Mathf.Lerp(walkSpeed, crouchSpeed, crouchAmount);
+            float targetSpeed = Mathf.Lerp(GetMoveSpeed(), crouchSpeed, crouchAmount);
 
             // Apuntando caminas mas lento (cada arma dice cuanto).
             if (IsAiming())
@@ -463,7 +472,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             if (Vector3.Dot(alongWall, transform.forward) < 0f)
                 alongWall = -alongWall;
 
-            float speed = Mathf.Max(flatVelocity.magnitude, walkSpeed);
+            float speed = Mathf.Max(flatVelocity.magnitude, sprintSpeed);
             flatVelocity = alongWall * speed;
 
             // Un empujoncito hacia la pared para no despegarse.
@@ -477,7 +486,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             {
                 // En el aire podes redirigir la velocidad que ya tenes, pero no ganar de mas.
                 float currentSpeed = flatVelocity.magnitude;
-                float targetSpeed = Mathf.Max(currentSpeed, walkSpeed);
+                float targetSpeed = Mathf.Max(currentSpeed, GetMoveSpeed());
                 Vector3 wishVelocity = wishDirection * targetSpeed;
                 flatVelocity = Vector3.MoveTowards(flatVelocity, wishVelocity, airAcceleration * dt);
             }
@@ -658,6 +667,15 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     // Ayudas
     // =====================================================================
 
+    /// <summary>Caminando o con sprint (Shift). Apuntando no se puede esprintar.</summary>
+    private float GetMoveSpeed()
+    {
+        if (sprintHeld && !IsAiming())
+            return sprintSpeed;
+
+        return walkSpeed;
+    }
+
     private bool IsAiming()
     {
         return weapon != null && weapon.IsAiming;
@@ -767,6 +785,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             stream.SendNext(jumpCount);
             stream.SendNext(wallJumpCount);
             stream.SendNext(leanAmount);
+            stream.SendNext(WallRunSide);
         }
         else
         {
@@ -777,6 +796,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             jumpCount = (int)stream.ReceiveNext();
             wallJumpCount = (int)stream.ReceiveNext();
             networkLeanAmount = (float)stream.ReceiveNext();
+            networkWallRunSide = (float)stream.ReceiveNext();
         }
     }
 }

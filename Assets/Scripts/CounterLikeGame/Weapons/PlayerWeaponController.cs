@@ -31,6 +31,8 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private PlayerInventory inventory;
     private PlayerHealth playerHealth;
     private WeaponSway weaponSway;
+    private PlayerMovement movement;
+    private PlayerAnimation playerAnimation;
 
     private GunDefinition currentGun;
     private bool isDual;
@@ -42,12 +44,12 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private GameObject leftVisual;
     private Animation leftAnimation;
     private Transform leftMuzzle;
-    private bool fireLeftNext;
 
     private int magazineAmmo;
     private int reserveAmmo;
     private int requestSequence;
     private float nextLocalShotTime;
+    private float lastShotTime = -100f;
     private bool isReloading;
     private bool isAiming;
     private WeaponPickup lookedPickup;
@@ -56,6 +58,9 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     public bool IsDual => isDual;
     public bool IsAiming => isAiming;
     public bool IsReloading => isReloading;
+    public float LastShotTime => lastShotTime;
+    public Transform RightVisual => rightVisual != null ? rightVisual.transform : null;
+    public Transform LeftVisual => leftVisual != null ? leftVisual.transform : null;
     public int MagazineAmmo => magazineAmmo;
     public int ReserveAmmo => reserveAmmo;
     public float AimMovementMultiplier => currentGun != null ? currentGun.AimMovementMultiplier : 1f;
@@ -72,6 +77,8 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         combatAuthority = GetComponent<GunCombatAuthority>();
         inventory = GetComponent<PlayerInventory>();
         playerHealth = GetComponent<PlayerHealth>();
+        movement = GetComponent<PlayerMovement>();
+        playerAnimation = GetComponent<PlayerAnimation>();
         if (aimCamera == null)
             aimCamera = GetComponentInChildren<Camera>(true);
         if (weaponSocket != null)
@@ -138,7 +145,6 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         isDual = gun != null && dual;
         isReloading = false;
         isAiming = false;
-        fireLeftNext = false;
         StopAllCoroutines();
 
         if (gun == null)
@@ -184,12 +190,40 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
             renderers[i].shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 
         animation = visual.GetComponentInChildren<Animation>(true);
-        muzzle = FindEquivalentChild(visual.transform, currentGun.MuzzlePoint);
+        muzzle = FindMuzzle(visual, currentGun);
 
+        return visual;
+    }
+
+    /// <summary>Busca la punta del cañon en un modelo de arma ya creado.</summary>
+    public static Transform FindMuzzle(GameObject visual, GunDefinition gun)
+    {
+        Transform muzzle = FindEquivalentChild(visual.transform, gun.MuzzlePoint);
         if (muzzle == null)
             muzzle = FindChildByName(visual.transform, "Muzzle");
 
-        return visual;
+        return muzzle;
+    }
+
+    /// <summary>
+    /// Punta del arma que hace el disparo numero "sequence" (null si no hay).
+    /// El que dispara usa su arma en primera persona; los demas, la que el jugador tiene en la mano.
+    /// </summary>
+    public Transform GetMuzzle(int sequence)
+    {
+        bool left = IsLeftShot(sequence);
+
+        if (IsLocalPlayer)
+            return left ? leftMuzzle : rightMuzzle;
+
+        return left ? playerAnimation.LeftMuzzle : playerAnimation.RightMuzzle;
+    }
+
+    // Doble pistola: los disparos pares salen de la izquierda. Como el numero de disparo viaja
+    // por red, todos los clientes saben de que mano salio.
+    private bool IsLeftShot(int sequence)
+    {
+        return isDual && sequence % 2 == 0;
     }
 
     private void DestroyVisuals()
@@ -262,6 +296,10 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
     private void TryFire()
     {
+        // En el slide y en el wall run no se puede disparar.
+        if (movement != null && (movement.IsSliding || movement.IsWallRunning))
+            return;
+
         if (currentGun.FireMode == GunFireMode.Burst || isReloading || Time.time < nextLocalShotTime)
             return;
 
@@ -284,17 +322,18 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         }
 
         nextLocalShotTime = Time.time + CadenceSeconds;
+        lastShotTime = Time.time;
         magazineAmmo--;
+        int sequence = ++requestSequence;
 
         // Con doble pistola se alterna la mano que dispara.
         Animation shootingAnimation = rightAnimation;
         Transform shootingMuzzle = rightMuzzle;
-        if (isDual && fireLeftNext)
+        if (IsLeftShot(sequence))
         {
             shootingAnimation = leftAnimation;
             shootingMuzzle = leftMuzzle;
         }
-        fireLeftNext = isDual && !fireLeftNext;
 
         PlaySound(currentGun.Audio.Shot);
         PlayAnimation(shootingAnimation, currentGun.Animations.Fire);
@@ -307,35 +346,23 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
         Vector3 origin = aimCamera.transform.position;
         Vector3 direction = aimCamera.transform.forward.normalized;
-        int sequence = ++requestSequence;
 
         combatAuthority.RequestShot(currentGun, sequence, origin, direction);
 
-        // Si no somos el Master Client, mostramos ya mismo una bala visual que sale del cañon
+        // Si no somos el Master Client, mostramos ya mismo una bala visual
         // (la que hace daño la simula el Master Client).
         if (currentGun.UseProjectile && PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient)
-            SpawnLocalVisualBullet(shootingMuzzle, origin, direction, sequence);
+            SpawnLocalVisualBullet(origin, direction, sequence);
     }
 
-    private void SpawnLocalVisualBullet(Transform muzzle, Vector3 cameraOrigin, Vector3 cameraDirection, int sequence)
+    private void SpawnLocalVisualBullet(Vector3 origin, Vector3 direction, int sequence)
     {
         // Una bala por perdigon (la escopeta tira varias). El desvio es al azar,
         // asi que no coincide exacto con el del Master Client: estas son solo visuales.
         for (int i = 0; i < currentGun.ProjectilesPerShot; i++)
         {
-            Vector3 pelletDirection = currentGun.GetSpreadDirection(cameraDirection);
-            Vector3 start = cameraOrigin;
-            Vector3 direction = pelletDirection;
-
-            // Sale del cañon pero apunta al mismo punto que la mira.
-            if (muzzle != null)
-            {
-                Vector3 aimPoint = cameraOrigin + pelletDirection * currentGun.Range;
-                start = muzzle.position;
-                direction = (aimPoint - start).normalized;
-            }
-
-            combatAuthority.SpawnBullet(currentGun, start, direction, false, 0, sequence);
+            Vector3 pelletDirection = currentGun.GetSpreadDirection(direction);
+            combatAuthority.SpawnBullet(currentGun, origin, pelletDirection, false, 0, sequence);
         }
     }
 

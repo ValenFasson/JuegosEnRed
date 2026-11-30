@@ -38,6 +38,8 @@ MonoBehaviour:
   useScope: 0
   prefab: {fileID: 5763208987863565586, guid: fbfdb23b1af508d428cc6c42ecdd8fc6, type: 3}
   firstPersonPosition: {x: 0, y: 0, z: 0}
+  rightHandOffset: {x: 0, y: 0.05, z: 0.02}
+  leftHandOffset: {x: 0, y: 0.005, z: 0}
   muzzlePoint: {fileID: 4177648551080988499, guid: fbfdb23b1af508d428cc6c42ecdd8fc6, type: 3}
   animations:
     Idle: {fileID: 0}
