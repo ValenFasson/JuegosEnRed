@@ -447,6 +447,50 @@ MonoBehaviour:
     m_Key: PlayerInitializationTimeout
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000000
+    m_Key: ConnectionStatus
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000001
+    m_Key: InfoChallengeTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000002
+    m_Key: InfoChallengeDescription
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000003
+    m_Key: InfoStyleTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000004
+    m_Key: InfoStyleDescription
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000005
+    m_Key: InfoVoiceTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000006
+    m_Key: InfoVoiceDescription
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000007
+    m_Key: Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000008
+    m_Key: PlayersReadyCount
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000009
+    m_Key: ChooseSkinToContinue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000010
+    m_Key: MatchStarting
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

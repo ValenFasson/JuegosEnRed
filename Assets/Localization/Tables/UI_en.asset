@@ -476,6 +476,50 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5861691774575837367
+  - m_Id: 356000000000000
+    m_Localized: 'Connection Status:'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000001
+    m_Localized: CHALLENGE YOUR FRIENDS!
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000002
+    m_Localized: Create a room, play a free-for-all, compete, conquer
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000003
+    m_Localized: CHOOSE YOUR STYLE
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000004
+    m_Localized: Show off a character in the lobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000005
+    m_Localized: 'VOICE CHAT'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000006
+    m_Localized: TALK WITH YOUR FRIENDS IN-GAME
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000007
+    m_Localized: Continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000008
+    m_Localized: 'Players ready: {0}/{1}'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000009
+    m_Localized: Choose a skin to continue
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000010
+    m_Localized: The match is starting!
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
@@ -502,6 +546,7 @@ MonoBehaviour:
         - id: 338279607238656
         - id: 338603755634688
         - id: 338639654682624
+        - id: 356000000000008
         - id: 339313918410752
         - id: 342766585577472
         - id: 351208834531328
