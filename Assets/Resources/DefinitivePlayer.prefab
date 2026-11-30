@@ -140,6 +140,7 @@ MonoBehaviour:
   ObservedComponents:
   - {fileID: 2909255089042507760}
   - {fileID: 3107063391412538235}
+  - {fileID: 1219894521892252693}
   sceneViewId: 0
   InstantiationId: 0
   isRuntimeInstantiated: 0
@@ -292,6 +293,7 @@ MonoBehaviour:
   leanModelAngle: 15
   leanSpeed: 7
   walkSpeed: 8
+  sprintSpeed: 8
   crouchSpeed: 4
   groundAcceleration: 80
   airAcceleration: 25
@@ -339,21 +341,21 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 0dedc60393315c54eb45816dbebb2fc5, type: 3}
   - {fileID: 8300000, guid: 3701e518083e9f44cbb4cb123b0087a6, type: 3}
   stepDistance: 2.4
-  footstepVolume: 0.5
+  footstepVolume: 0.2
   crouchFootstepVolume: 0.2
   jump: {fileID: 8300000, guid: 3038bc7bf12e2574fae8647748b5ea70, type: 3}
   wallJump: {fileID: 8300000, guid: e716bf634794d2148832dbbd050cd16a, type: 3}
   land: {fileID: 8300000, guid: 380c7457d5cfe274395048e6f915c7f0, type: 3}
   minLandSpeed: 4
-  jumpVolume: 0.6
+  jumpVolume: 0.2
   crouchDown: {fileID: 8300000, guid: fadc447f056fada41813f902d2b7b809, type: 3}
   crouchUp: {fileID: 8300000, guid: eb880538ab9cb344cba1d124f5cf7217, type: 3}
-  crouchVolume: 0.4
+  crouchVolume: 0.2
   slideStart: {fileID: 8300000, guid: a62346c29e6171b43bf977b7c01ff1b8, type: 3}
   slideLoop: {fileID: 8300000, guid: eeedaeb6b945afd45bcd8e1c69c1fe93, type: 3}
-  slideVolume: 0.6
+  slideVolume: 0.2
   wallRunLoop: {fileID: 8300000, guid: 26c81556502076c4dbffc26917696abe, type: 3}
-  wallRunVolume: 0.5
+  wallRunVolume: 0.2
   hitmarker: {fileID: 8300000, guid: d9dd2565ca5554b47a5cc6df8da0ee70, type: 3}
   kill: {fileID: 8300000, guid: a18b00575995535428c0618a01061e9c, type: 3}
   hitVolume: 0.8
@@ -386,7 +388,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Chat.PlayerProximityVoice
   minimumDistance: 2
-  maximumDistance: 15
+  maximumDistance: 18
 --- !u!114 &2448029761257275672
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -646,7 +648,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dd66584476caf8b408a5c93b7c00d1e5, type: 3}
-  m_Name: ''
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerAnimation
   animatorController: {fileID: 9100000, guid: f29ba6e6e6f077c4caea2f99c2b3d60b, type: 2}
   model: {fileID: 1596592385484498429}
@@ -676,7 +678,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 66d830867dd89514bb0047f809edc3ac, type: 3}
-  m_Name: ''
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSkin
   skins:
   - {fileID: 919132149155446097, guid: ac62186bdaf1a8a4ea4cba16e1c017c4, type: 3}
@@ -733,7 +735,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 430595ca69cfa3f4989c671e139e0c12, type: 3}
-  m_Name: ''
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::FirstPersonBody
   neckBack: 0.12
   neckBackLookingDown: 0.4
@@ -780,7 +782,7 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: f3563f46f3a0e964ca8cb4c041a71f5d, type: 3}
-  m_Name: ''
+  m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerHitboxes
   headHitbox: {fileID: 6298873693059146749}
   headOffset: 0.18

@@ -1368,6 +1368,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Flow.ShooterFlowHud
   status: {fileID: 681162318}
+  countdown: {fileID: 830000000003}
   joinButton: {fileID: 0}
   leaveButton: {fileID: 1592568947}
   toggleLeaveWithEscape: 1
@@ -1382,7 +1383,6 @@ MonoBehaviour:
   areYouSurePanel: {fileID: 1916527764}
   requestLeaveButton: {fileID: 1481693008}
   cancelLeaveButton: {fileID: 1729357236}
-  countdown: {fileID: 830000000003}
 --- !u!4 &350952932
 Transform:
   m_ObjectHideFlags: 0
