@@ -44,6 +44,11 @@ namespace Shooter.Flow
 
         private void Awake()
         {
+            if (GetComponent<ShooterLobbyAvatars>() == null)
+            {
+                gameObject.AddComponent<ShooterLobbyAvatars>();
+            }
+
             if (namePanel != null)
             {
                 namePanel.SetActive(false);

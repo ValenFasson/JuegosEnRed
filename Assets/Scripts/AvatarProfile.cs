@@ -22,10 +22,15 @@ public static class AvatarProfile
     public static string ChangeLocalSeed()
     {
         string seed = Guid.NewGuid().ToString("N");
+        SetLocalSeed(seed);
+        return seed;
+    }
+
+    public static void SetLocalSeed(string seed)
+    {
         PlayerPrefs.SetString(LocalKey, seed);
         PlayerPrefs.Save();
         Publish(seed);
-        return seed;
     }
 
     public static void PublishLocalSeed()
