@@ -331,7 +331,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            flow.ConnectAndJoin(nameInput.text, roomInput != null ? roomInput.text : null);
+            flow.BeginSkinSelection(nameInput.text, roomInput != null ? roomInput.text : null);
 
             if (flow.IsBusy)
             {

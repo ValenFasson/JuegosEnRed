@@ -1440,6 +1440,7 @@ MonoBehaviour:
   mapSelector: {fileID: 0}
   mainMenuScene: ShooterMainMenu
   lobbyScene: ShooterLobby
+  skinSelectScene: SkinSelect
   mapScenes:
   - FPS1
   - FPS2
