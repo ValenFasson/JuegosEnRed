@@ -45,10 +45,10 @@ MonoBehaviour:
     Reload: {fileID: 0}
     Equip: {fileID: 0}
   audio:
-    Shot: {fileID: 0}
-    Reload: {fileID: 0}
-    Equip: {fileID: 0}
-    Empty: {fileID: 0}
+    Shot: {fileID: 8300000, guid: 752c6da32cfcc8a4686b81ec46f55332, type: 3}
+    Reload: {fileID: 8300000, guid: b81e69e81af989247b20fd8ca91a2262, type: 3}
+    Equip: {fileID: 8300000, guid: 0acf39703a9d6dc41874795df155e847, type: 3}
+    Empty: {fileID: 8300000, guid: 2c1d7d2952037c346b3983bf8477c77a, type: 3}
   effects:
     Muzzle: {fileID: 0}
     Impact: {fileID: 0}

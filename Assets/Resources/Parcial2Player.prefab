@@ -410,25 +410,29 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 849026e928a52004d841cc5820f353dd, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerSounds
-  footsteps: []
+  footsteps:
+  - {fileID: 8300000, guid: dd5e722514b44c544b5b29578d86b5a7, type: 3}
+  - {fileID: 8300000, guid: 224b163119c0e6b4498394d66a5d3a5c, type: 3}
+  - {fileID: 8300000, guid: 0dedc60393315c54eb45816dbebb2fc5, type: 3}
+  - {fileID: 8300000, guid: 3701e518083e9f44cbb4cb123b0087a6, type: 3}
   stepDistance: 2.4
   footstepVolume: 0.5
   crouchFootstepVolume: 0.2
-  jump: {fileID: 0}
-  wallJump: {fileID: 0}
-  land: {fileID: 0}
+  jump: {fileID: 8300000, guid: 3038bc7bf12e2574fae8647748b5ea70, type: 3}
+  wallJump: {fileID: 8300000, guid: e716bf634794d2148832dbbd050cd16a, type: 3}
+  land: {fileID: 8300000, guid: 380c7457d5cfe274395048e6f915c7f0, type: 3}
   minLandSpeed: 4
   jumpVolume: 0.6
-  crouchDown: {fileID: 0}
-  crouchUp: {fileID: 0}
+  crouchDown: {fileID: 8300000, guid: fadc447f056fada41813f902d2b7b809, type: 3}
+  crouchUp: {fileID: 8300000, guid: eb880538ab9cb344cba1d124f5cf7217, type: 3}
   crouchVolume: 0.4
-  slideStart: {fileID: 0}
-  slideLoop: {fileID: 0}
+  slideStart: {fileID: 8300000, guid: a62346c29e6171b43bf977b7c01ff1b8, type: 3}
+  slideLoop: {fileID: 8300000, guid: eeedaeb6b945afd45bcd8e1c69c1fe93, type: 3}
   slideVolume: 0.6
-  wallRunLoop: {fileID: 0}
+  wallRunLoop: {fileID: 8300000, guid: 26c81556502076c4dbffc26917696abe, type: 3}
   wallRunVolume: 0.5
-  hitmarker: {fileID: 0}
-  kill: {fileID: 0}
+  hitmarker: {fileID: 8300000, guid: d9dd2565ca5554b47a5cc6df8da0ee70, type: 3}
+  kill: {fileID: 8300000, guid: a18b00575995535428c0618a01061e9c, type: 3}
   hitVolume: 0.8
   minDistance: 2
   maxDistance: 40
