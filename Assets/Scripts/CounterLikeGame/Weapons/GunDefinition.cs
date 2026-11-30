@@ -54,6 +54,10 @@ public sealed class GunDefinition : ScriptableObject, IGun
     [Header("Presentation")]
     [SerializeField] private GameObject prefab;
     [SerializeField] private Vector3 firstPersonPosition;
+    [SerializeField, Tooltip("Correccion de la mano derecha para esta arma (se suma al agarre de FirstPersonBody).")]
+    private Vector3 rightHandOffset;
+    [SerializeField, Tooltip("Correccion de la mano izquierda para esta arma.")]
+    private Vector3 leftHandOffset;
     [SerializeField] private Transform muzzlePoint;
     [SerializeField] private GunAnimationSet animations;
     [SerializeField] private GunAudioSet audio;
@@ -104,6 +108,8 @@ public sealed class GunDefinition : ScriptableObject, IGun
 
     public GameObject Prefab => prefab;
     public Vector3 FirstPersonPosition => firstPersonPosition;
+    public Vector3 RightHandOffset => rightHandOffset;
+    public Vector3 LeftHandOffset => leftHandOffset;
     public Transform MuzzlePoint => muzzlePoint;
     public GunAnimationSet Animations => animations;
     public GunAudioSet Audio => audio;

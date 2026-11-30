@@ -28,6 +28,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
     private readonly Dictionary<string, WeaponState> states = new Dictionary<string, WeaponState>();
     private PlayerWeaponController weaponController;
+    private int lastShotSoundSequence; // ultimo disparo ajeno que ya sono
 
     private bool IsAuthority => !PhotonNetwork.InRoom || PhotonNetwork.IsMasterClient;
 
@@ -133,8 +134,10 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
         // El disparo de otro jugador: lo escuchamos en 3D desde su posicion.
         // (El que dispara ya escucho su propio disparo en PlayerWeaponController.)
-        if (!photonView.IsMine)
+        // La escopeta manda un RPC por perdigon: el sonido va una sola vez por disparo.
+        if (!photonView.IsMine && sequence != lastShotSoundSequence)
         {
+            lastShotSoundSequence = sequence;
             PlayerSounds sounds = GetComponent<PlayerSounds>();
             if (sounds != null)
                 sounds.PlayClip(gun.Audio.Shot, 1f);
@@ -152,7 +155,13 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
         // Del pool: reusa una bala apagada si hay, o crea una nueva si no.
         Bullet bullet = BulletPool.Get(gun.ProjectilePrefab, origin, Quaternion.LookRotation(direction));
-        bullet.Launch(gun, direction, transform, hitMask, canDamage, shooterActor, sequence);
+        // Se dibuja saliendo de la punta del arma (si no hay, desde el origen).
+        Vector3 visualStart = origin;
+        Transform muzzle = weaponController != null ? weaponController.GetMuzzle(sequence) : null;
+        if (muzzle != null)
+            visualStart = muzzle.position;
+
+        bullet.Launch(gun, direction, visualStart, transform, hitMask, canDamage, shooterActor, sequence);
     }
 
     [PunRPC]
@@ -242,11 +251,14 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
     private void ResolveHitscan(GunDefinition gun, Vector3 origin, Vector3 direction, int shooterActor, int sequence)
     {
         RaycastHit[] hits = Physics.RaycastAll(origin, direction, gun.Range, hitMask,
-            QueryTriggerInteraction.Ignore);
+            QueryTriggerInteraction.Collide);
         System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
 
         foreach (RaycastHit hit in hits)
         {
+            if (hit.collider != null && PlayerHitboxes.IgnoreForBullets(hit.collider))
+                continue;
+
             if (hit.collider == null || hit.collider.transform == transform ||
                 hit.collider.transform.IsChildOf(transform))
                 continue;

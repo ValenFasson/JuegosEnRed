@@ -1,0 +1,11 @@
+﻿Creditos de los sonidos (Assets/Audio/Shooter)
+Todos fueron recortados, mezclados y bajados de calidad.
+
+Disparos (Shot_*): "Gunshot Sounds", Vincent Sevedge (Tabasco)
+  https://opengameart.org/content/gunshot-sounds
+  La pagina dice CC0; el archivo trae CC-BY 3.0: http://creativecommons.org/licenses/by/3.0/
+Recargas (Reload_*): "Gun reload sounds", SpringySpringo (CC0), opengameart.org/content/gun-reload-sounds
+Equip y cartuchos: "Gun Reload Sound Effects", BMacZero (CC0), opengameart.org/content/gun-reload-sound-effects
+Step_*, WallRunLoop, Empty, Hitmarker, Kill: "512 Sound Effects (8-bit style)", Juhani Junkala (CC0)
+  opengameart.org/content/512-sound-effects-8-bit-style
+Jump, WallJump, Land, Crouch*, Slide*: sintetizados por codigo.
