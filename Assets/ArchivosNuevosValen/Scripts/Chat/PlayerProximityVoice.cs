@@ -6,6 +6,8 @@ using Shooter.Flow;
 using Shooter.Players;
 using Shooter.Rounds;
 using UnityEngine;
+using UnityEngine.Localization.Settings;
+
 
 namespace Shooter.Chat
 {
@@ -38,7 +40,22 @@ namespace Shooter.Chat
         private int micRetries;
         private bool isLocal;
 
-        public static string LocalStatus { get; private set; } = "Esperando avatar";
+        private static string statusKey = "VoiceWaitingAvatar";
+        private static object[] statusArguments = System.Array.Empty<object>();
+
+        public static string LocalStatus
+        {
+            get
+            {
+                if (!LocalizationSettings.InitializationOperation.IsDone)
+                {
+                    return string.Empty;
+                }
+
+                return LocalizationSettings.StringDatabase.GetLocalizedString(
+                    "UI", statusKey, statusArguments);
+            }
+        }
 
         private void Awake()
         {
@@ -91,8 +108,7 @@ namespace Shooter.Chat
             {
                 StopVoice();
 
-                SetStatus("Cliente de voz no encontrado");
-
+                SetStatus("VoiceClientNotFound");
                 return;
             }
 
@@ -118,7 +134,7 @@ namespace Shooter.Chat
                 {
                     RetryConnection();
 
-                    SetStatus("Conectando voz: " + voiceClient.ClientState);
+                    SetStatus("VoiceConnecting", voiceClient.ClientState);
                 }
 
                 return;
@@ -144,8 +160,7 @@ namespace Shooter.Chat
 
             if (voiceView.RecorderInUse != recorder)
             {
-                SetStatus("Esperando Recorder");
-
+                SetStatus("VoiceWaitingRecorder");
                 return;
             }
 
@@ -162,14 +177,24 @@ namespace Shooter.Chat
             {
                 RetryMicrophone();
 
-                SetStatus("Micrófono sin señal de captura");
-
+                SetStatus("VoiceNoMicrophone");
                 return;
             }
 
             micRetries = 0;
 
-            SetStatus(!audible ? "En espera" : recorder.IsCurrentlyTransmitting ? "Transmitiendo" : "Conectada");
+            if (!audible)
+            {
+                SetStatus("VoiceStandby");
+            }
+            else if (recorder.IsCurrentlyTransmitting)
+            {
+                SetStatus("VoiceTransmitting");
+            }
+            else
+            {
+                SetStatus("VoiceConnected");
+            }
         }
 
         private void RetryConnection()
@@ -220,11 +245,12 @@ namespace Shooter.Chat
             return flow.CanRunRounds && rounds != null && rounds.IsAlive(photonView.OwnerActorNr) && (rounds.Phase == RoundPhase.Countdown || rounds.Phase == RoundPhase.Playing);
         }
 
-        private void SetStatus(string value)
+        private void SetStatus(string key, params object[] arguments)
         {
             if (isLocal)
             {
-                LocalStatus = value;
+                statusKey = key;
+                statusArguments = arguments;
             }
         }
 
@@ -246,7 +272,7 @@ namespace Shooter.Chat
         {
             StopVoice();
 
-            SetStatus("Esperando avatar");
+            SetStatus("VoiceWaitingAvatar");
         }
     }
 }

@@ -6,6 +6,7 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 using UnityEngine.Serialization;
+using UnityEngine.Localization.Settings;
 
 namespace Shooter.Flow
 {
@@ -447,9 +448,184 @@ namespace Shooter.Flow
             }
         }
 
+        private static string Localize(string key, params object[] arguments)
+        {
+            return LocalizationSettings.StringDatabase.GetLocalizedString(
+                "UI",
+                key,
+                arguments);
+        }
+
+
+
+        private static string GetLocalizedFlowStatus(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+            {
+                return string.Empty;
+            }
+
+            switch (message)
+            {
+                case "Ready":
+                    return Localize("Ready");
+
+                case "Connecting":
+                    return Localize("Connecting");
+
+                case "Reconectando...":
+                    return Localize("Reconnecting");
+
+                case "Connection lost":
+                    return Localize("ConnectionLost");
+
+                case "A network session is already active.":
+                    return Localize("SessionAlreadyActive");
+
+                case "Configure the Photon AppId.":
+                    return Localize("PhotonAppIdMissing");
+
+                case "Ingresá un nombre de hasta 24 caracteres.":
+                    return Localize("InvalidNickname");
+
+                case "Ingresá una sala de hasta 32 caracteres.":
+                    return Localize("InvalidRoomName");
+
+                case "Connection request failed.":
+                    return Localize("ConnectionFailed");
+
+                case "Room request failed.":
+                    return Localize("RoomRequestFailed");
+
+                case "La sala está llena.":
+                    return Localize("RoomFull");
+
+                case "Leaving room":
+                    return Localize("LeavingRoom");
+
+                case "No se pudo solicitar la reconexión.":
+                    return Localize("ReconnectionRequestFailed");
+
+                case "La partida anterior ya no está disponible.":
+                    return Localize("PreviousMatchUnavailable");
+
+                case "No se pudo preparar la reconexión.":
+                    return Localize("ReconnectionPreparationFailed");
+
+                case "Player properties initialization failed.":
+                    return Localize("PlayerInitializationFailed");
+
+                case "Match interrupted.":
+                    return Localize("MatchInterruptedStatus");
+
+                case "Invalid room configuration.":
+                    return Localize("InvalidRoomConfiguration");
+
+                case "Invalid menu or lobby scene.":
+                    return Localize("InvalidMenuOrLobby");
+
+                case "Invalid map list.":
+                    return Localize("InvalidMapList");
+
+                case "Invalid map selector.":
+                    return Localize("InvalidMapSelector");
+
+                case "Incompatible room configuration.":
+                    return Localize("IncompatibleRoom");
+            }
+
+            if (message.StartsWith("Joining "))
+            {
+                return Localize(
+                    "JoiningRoom",
+                    message.Substring("Joining ".Length));
+            }
+
+            if (message.StartsWith("In room "))
+            {
+                return Localize(
+                    "InRoom",
+                    message.Substring("In room ".Length));
+            }
+
+            if (message.StartsWith("Disconnected: "))
+            {
+                return Localize(
+                    "Disconnected",
+                    message.Substring("Disconnected: ".Length));
+            }
+
+            if (message.StartsWith("Join failed "))
+            {
+                return Localize(
+                    "JoinFailed",
+                    message.Substring("Join failed ".Length));
+            }
+
+            if (message.StartsWith("Create failed "))
+            {
+                return Localize(
+                    "CreateFailed",
+                    message.Substring("Create failed ".Length));
+            }
+
+            if (message.StartsWith("Invalid map: "))
+            {
+                return Localize(
+                    "InvalidMap",
+                    message.Substring("Invalid map: ".Length));
+            }
+
+            if (message.StartsWith("Invalid map "))
+            {
+                return Localize(
+                    "InvalidMap",
+                    message.Substring("Invalid map ".Length));
+            }
+
+            if (message.StartsWith("Map ") &&
+                message.EndsWith(" initialization timed out."))
+            {
+                string map = message.Substring(
+                    "Map ".Length,
+                    message.Length -
+                    "Map ".Length -
+                    " initialization timed out.".Length);
+
+                return Localize("MapInitializationTimeout", map);
+            }
+
+            if (message.StartsWith("Scene ") &&
+                message.EndsWith(" was not loaded in time."))
+            {
+                string scene = message.Substring(
+                    "Scene ".Length,
+                    message.Length -
+                    "Scene ".Length -
+                    " was not loaded in time.".Length);
+
+                return Localize("SceneLoadTimeout", scene);
+            }
+
+            if (message.StartsWith("Player initialization timed out in ") &&
+                message.EndsWith("."))
+            {
+                string scene = message.Substring(
+                    "Player initialization timed out in ".Length,
+                    message.Length -
+                    "Player initialization timed out in ".Length - 1);
+
+                return Localize("PlayerInitializationTimeout", scene);
+            }
+
+            return message;
+        }
+
+
+
         private void RefreshStatus(ShooterSceneFlow flow)
         {
-            if (status == null)
+            if (status == null || !LocalizationSettings.InitializationOperation.IsDone)
             {
                 return;
             }
@@ -458,7 +634,7 @@ namespace Shooter.Flow
 
             if (!PhotonNetwork.InRoom)
             {
-                status.text = flow.Status;
+                status.text = GetLocalizedFlowStatus(flow.Status);
 
                 return;
             }
@@ -468,20 +644,38 @@ namespace Shooter.Flow
 
             status.text = flow.Phase switch
             {
-                MatchFlowPhase.Lobby => $"Waiting for players ({count}/{flow.MaxPlayers}) - Minimum 2",
-                MatchFlowPhase.LobbyCountdown => $"Players ({count}/{flow.MaxPlayers})",
-                MatchFlowPhase.LobbyCleanup => "Preparing match...",
-                MatchFlowPhase.LoadingMap => $"Loading {flow.TargetScene} ({seconds}s)",
-                MatchFlowPhase.InMatch => $"Match {flow.MatchIndex + 1} | {flow.TargetScene}",
-                MatchFlowPhase.Reconnecting => $"Esperando reconexiÃ³n ({seconds}s)",
-                MatchFlowPhase.Results => GetResultsStatus(flow, seconds),
-                MatchFlowPhase.Cleanup => "Preparing next map...",
-                _ => "Returning to menu"
+                MatchFlowPhase.Lobby =>
+                    Localize("WaitingForPlayers", count, flow.MaxPlayers),
+
+                MatchFlowPhase.LobbyCountdown =>
+                    Localize("PlayerCount", count, flow.MaxPlayers),
+
+                MatchFlowPhase.LobbyCleanup =>
+                    Localize("PreparingMatch"),
+
+                MatchFlowPhase.LoadingMap =>
+                    Localize("LoadingMap", flow.TargetScene, seconds),
+
+                MatchFlowPhase.InMatch =>
+                    Localize("CurrentMatch", flow.MatchIndex + 1, flow.TargetScene),
+
+                MatchFlowPhase.Reconnecting =>
+                    Localize("WaitingReconnection", seconds),
+
+                MatchFlowPhase.Results =>
+                    GetResultsStatus(flow, seconds),
+
+                MatchFlowPhase.Cleanup =>
+                    Localize("PreparingNextMap"),
+
+                _ => Localize("ReturningToMenu")
             };
 
             if (flow.IsLobbyActive)
             {
-                status.text += $"\nPing: {PhotonNetwork.GetPing()} ms\nVoice: {PlayerProximityVoice.LocalStatus}";
+                status.text += "\n" + Localize("PingValue", PhotonNetwork.GetPing());
+                status.text += "\n" + Localize("VoiceValue", PlayerProximityVoice.LocalStatus);
+
                 foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
                 {
                     if (!player.IsInactive)
@@ -492,14 +686,15 @@ namespace Shooter.Flow
             }
         }
 
+
         private static string GetResultsStatus(ShooterSceneFlow flow, int seconds)
         {
             if (flow.MatchAborted)
             {
-                return $"Match interrupted: not enough players | Next in {seconds}s";
+                return Localize("MatchInterrupted", seconds);
             }
 
-            return $"Match results | Next in {seconds}s";
+            return Localize("MatchResultsCountdown", seconds);
         }
     }
 }

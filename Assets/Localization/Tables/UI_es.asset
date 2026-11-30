@@ -48,6 +48,434 @@ MonoBehaviour:
     m_Metadata:
       m_Items:
       - rid: 5861691774575837368
+  - m_Id: 318750130896896
+    m_Localized: Nombre y sala
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318808184258560
+    m_Localized: Nombre
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318849238106112
+    m_Localized: Nombre de sala
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318891302780928
+    m_Localized: Entrar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318930049761280
+    m_Localized: Cancelar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 318986060496896
+    m_Localized: Reconectar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 319012211982336
+    m_Localized: Cargando...
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 319047393804288
+    m_Localized: Conectando...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 322015669190656
+    m_Localized: Confirmar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 323620879663104
+    m_Localized: Estado
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325023358451712
+    m_Localized: Pausa
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325076902936576
+    m_Localized: Continuar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325125867241472
+    m_Localized: Salir
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325248902955008
+    m_Localized: Salir de la sala
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325294130135040
+    m_Localized: "\xBFEst\xE1s seguro?"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325339101462528
+    m_Localized: "\xBFEst\xE1s seguro de que quer\xE9s salir?"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325392939548672
+    m_Localized: Si
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325441366982656
+    m_Localized: No
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325529715802112
+    m_Localized: 'Volver
+
+'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325640726446080
+    m_Localized: "Escrib\xED un mensaje..."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325684225572864
+    m_Localized: Enviar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 325736977334272
+    m_Localized: Jugadores
+    m_Metadata:
+      m_Items: []
+  - m_Id: 327176961589248
+    m_Localized: "Escrib\xED un mensaje..."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 328840795848704
+    m_Localized: Resultados de la partida
+    m_Metadata:
+      m_Items: []
+  - m_Id: 328967463829504
+    m_Localized: Jugador
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329017476710400
+    m_Localized: ID / Jugador
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329052230713344
+    m_Localized: Bajas
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329100242911232
+    m_Localized: Muertes
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329136284565504
+    m_Localized: Puntos
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329182132502528
+    m_Localized: Victoria
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329204899184640
+    m_Localized: Derrota
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329230287306752
+    m_Localized: Espectando
+    m_Metadata:
+      m_Items: []
+  - m_Id: 329251430793216
+    m_Localized: Volver al lobby
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333736219705344
+    m_Localized: Listo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 334035625902080
+    m_Localized: Jugadores ({0}/{1})
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 333836643926016
+    m_Localized: Reconnecting
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333874405244928
+    m_Localized: "Conexi\xF3n perdida"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 333963177689088
+    m_Localized: "Esperando jugadores ({0}/{1}) - M\xEDnimo 2"
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 334182338461696
+    m_Localized: Preparando partida...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335294206509056
+    m_Localized: Cargando {0} ({1}s)
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335345477681152
+    m_Localized: Partida {0} - {1}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335412699791360
+    m_Localized: "Esperando reconexi\xF3n ({0}s)"
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335513539248128
+    m_Localized: 'Partida interrumpida: faltan jugadores - Siguiente en {0}s'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335560502870016
+    m_Localized: Resultados - Siguiente en {0}s
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335600264871936
+    m_Localized: Preparando siguiente mapa...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335633446010880
+    m_Localized: "Volviendo al men\xFA"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 335661501710336
+    m_Localized: 'Ping: {0} ms'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335690052337664
+    m_Localized: 'Voz: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335740065218560
+    m_Localized: Ingresando a {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335873536360448
+    m_Localized: En la sala {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 335927093428224
+    m_Localized: 'Desconectado: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 338176041484288
+    m_Localized: Ronda {0} | {1}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 338228063436800
+    m_Localized: 'Vivos: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 338279607238656
+    m_Localized: 'Conectados: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 338312897429504
+    m_Localized: Esperando
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338478383693824
+    m_Localized: Cuenta regresiva
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338508788203520
+    m_Localized: En juego
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338541403111424
+    m_Localized: Ronda finalizada
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338570197008384
+    m_Localized: Partida finalizada
+    m_Metadata:
+      m_Items: []
+  - m_Id: 338603755634688
+    m_Localized: 'Ganador: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 338639654682624
+    m_Localized: '{0}: {1}/{2}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 339135018762240
+    m_Localized: Esperando jugadores
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339176714338304
+    m_Localized: "Esperando pr\xF3xima ronda"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339203675324416
+    m_Localized: Empate
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339237577883648
+    m_Localized: Desconectado
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339273527263232
+    m_Localized: Esperando
+    m_Metadata:
+      m_Items: []
+  - m_Id: 339313918410752
+    m_Localized: Jugador {0}
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 342704891559936
+    m_Localized: Partida interrumpida
+    m_Metadata:
+      m_Items: []
+  - m_Id: 342766585577472
+    m_Localized: Siguiente partida en {0}s
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 351140710645760
+    m_Localized: Esperando avatar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351171840770048
+    m_Localized: Cliente de voz no encontrado
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351208834531328
+    m_Localized: 'Conectando voz: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 351255244505088
+    m_Localized: Esperando Recorder
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351284235534336
+    m_Localized: "Micr\xF3fono sin se\xF1al de captura"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351314262556672
+    m_Localized: Transmitiendo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 351342288896000
+    m_Localized: Conectada
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354537165750272
+    m_Localized: "Ya hay una sesi\xF3n activa."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354572544704512
+    m_Localized: "Configur\xE1 el AppId de Photon."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354596955553792
+    m_Localized: "Ingres\xE1 un nombre de hasta 24 caracteres."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354621852942336
+    m_Localized: "Ingres\xE1 una sala de hasta 32 caracteres."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354648310611968
+    m_Localized: "Error al solicitar la conexi\xF3n."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354684272574464
+    m_Localized: Error al solicitar la sala.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354738295209984
+    m_Localized: "La sala est\xE1 llena."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354760814428160
+    m_Localized: Saliendo de la sala...
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354844423684096
+    m_Localized: "No se pudo solicitar la reconexi\xF3n."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354872705875968
+    m_Localized: "La partida anterior ya no est\xE1 disponible."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354899826245632
+    m_Localized: "No se pudo preparar la reconexi\xF3n."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354926409744384
+    m_Localized: Error al inicializar el jugador.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 354956772311040
+    m_Localized: Partida interrumpida.
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355032018124800
+    m_Localized: "Configuraci\xF3n de sala inv\xE1lida."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355065639665664
+    m_Localized: "Escena de men\xFA o lobby inv\xE1lida."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355102503403520
+    m_Localized: "Lista de mapas inv\xE1lida."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355140973559808
+    m_Localized: "Selector de mapas inv\xE1lido."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355206027214848
+    m_Localized: "Configuraci\xF3n de sala incompatible."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355232212254720
+    m_Localized: "Mapa inv\xE1lido: {0}"
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355274012688384
+    m_Localized: 'Error al ingresar: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355313330094080
+    m_Localized: 'Error al crear la sala: {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355344036593664
+    m_Localized: "Se agot\xF3 el tiempo de inicializaci\xF3n del mapa {0}."
+    m_Metadata:
+      m_Items: []
+  - m_Id: 355383282696192
+    m_Localized: "La escena {0} no se carg\xF3 a tiempo."
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 355437666041856
+    m_Localized: "Se agot\xF3 el tiempo de inicializaci\xF3n del jugador en {0}."
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
   references:
     version: 2
     RefIds:
@@ -57,3 +485,29 @@ MonoBehaviour:
         m_Entries: 
         m_SharedEntries:
         - id: 23250458574848
+        - id: 333963177689088
+        - id: 334035625902080
+        - id: 335294206509056
+        - id: 335345477681152
+        - id: 335412699791360
+        - id: 335513539248128
+        - id: 335560502870016
+        - id: 335661501710336
+        - id: 335690052337664
+        - id: 335740065218560
+        - id: 335873536360448
+        - id: 335927093428224
+        - id: 338176041484288
+        - id: 338228063436800
+        - id: 338279607238656
+        - id: 338603755634688
+        - id: 338639654682624
+        - id: 339313918410752
+        - id: 342766585577472
+        - id: 351208834531328
+        - id: 319012211982336
+        - id: 355232212254720
+        - id: 355274012688384
+        - id: 355313330094080
+        - id: 355383282696192
+        - id: 355437666041856
