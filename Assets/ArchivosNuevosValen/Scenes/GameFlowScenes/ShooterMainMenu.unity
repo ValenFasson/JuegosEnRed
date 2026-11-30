@@ -5565,6 +5565,7 @@ MonoBehaviour:
   availableMaps:
   - FPS1
   - FPS2
+  - FPS3
 --- !u!114 &840000000003
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5577,9 +5578,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: ff35b82c738dab743bf8b17a2112e323, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::ShooterRemoteConfigService
-  mapRotationEnabled: 1
-  mapRotation: FPS1,FPS2
-  defaultMap: FPS1
+  mapRotationEnabled: 0
+  mapRotation: FPS1,FPS2,FPS3
+  defaultMap: FPS3
 --- !u!224 &840000000010
 RectTransform:
   m_ObjectHideFlags: 0
