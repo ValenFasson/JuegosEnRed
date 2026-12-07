@@ -206,14 +206,9 @@ public sealed class PropHuntRoomManager :MonoBehaviourPunCallbacks
             return;
         }
 
-        if (rooms.TryGetValue(
-            roomName,
-            out RoomInfo room))
+        if (rooms.TryGetValue(roomName, out RoomInfo room))
         {
-            if (!PropHuntRoundRules.CanEnterRoom(
-                room.IsOpen,
-                room.PlayerCount,
-                room.MaxPlayers))
+            if (!PropHuntRoundRules.CanEnterRoom(room.IsOpen, room.PlayerCount, room.MaxPlayers))
             {
                 SetStatus(
                     room.IsOpen

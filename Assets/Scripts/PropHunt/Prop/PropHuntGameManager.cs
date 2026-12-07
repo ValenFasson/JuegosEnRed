@@ -1019,9 +1019,7 @@ public sealed class PropHuntGameManager :
         CheckHunterWin();
     }
 
-    public override void
-        OnMasterClientSwitched(
-            Player newMasterClient)
+    public override void OnMasterClientSwitched(Player newMasterClient)
     {
         if (!PhotonNetwork.IsMasterClient)
             return;
