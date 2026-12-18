@@ -197,7 +197,7 @@ public class FirstPersonBody : MonoBehaviour
         Transform chest = neck.parent;
         cap.transform.SetParent(chest, false);
         cap.transform.position = neck.position;
-        cap.transform.localScale = neckCapSize / chest.lossyScale.x; // los huesos estan escalados
+        cap.transform.localScale = neckCapSize * transform.lossyScale.x / chest.lossyScale.x; // los huesos estan escalados
 
         Renderer capRenderer = cap.GetComponent<Renderer>();
         capRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

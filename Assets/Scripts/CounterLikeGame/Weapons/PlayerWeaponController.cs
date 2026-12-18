@@ -436,26 +436,27 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     // Cartel "F - Agarrar"
     // =====================================================================
 
-    private void OnGUI()
+    /// <summary>Texto del cartel de abajo de la mira ("" si no hay nada para agarrar). Lo muestra el PlayerHUD.</summary>
+    public string PickupPrompt
     {
-        if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable)
-            return;
-
-        if (nearbyPickup != null && (lookedPickup == null ||
-            (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
-            (lookedPickup.transform.position - transform.position).sqrMagnitude))
+        get
         {
-            GUI.Label(new Rect(Screen.width * 0.5f - 125f, Screen.height * 0.5f + 40f, 300f, 25f),
-                "[F] Recoger " + nearbyPickup.DisplayName);
-            return;
+            if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable)
+                return "";
+
+            if (nearbyPickup != null && (lookedPickup == null ||
+                (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
+                (lookedPickup.transform.position - transform.position).sqrMagnitude))
+                return "[F] Recoger " + nearbyPickup.DisplayName;
+
+            if (lookedPickup == null)
+                return "";
+
+            if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
+                return "[F] Doble " + lookedPickup.Gun.GunName;
+
+            return "[F] Agarrar " + lookedPickup.Gun.GunName;
         }
-        if (lookedPickup == null) return;
-
-        string text = "[F] Agarrar " + lookedPickup.Gun.GunName;
-        if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
-            text = "[F] Doble " + lookedPickup.Gun.GunName;
-
-        GUI.Label(new Rect(Screen.width * 0.5f - 100f, Screen.height * 0.5f + 40f, 200f, 25f), text);
     }
 
     // =====================================================================

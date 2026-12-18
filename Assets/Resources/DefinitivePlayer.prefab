@@ -112,7 +112,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 10.53926, y: -0, z: 4.99881}
-  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1596592385484498429}
@@ -193,7 +193,6 @@ MonoBehaviour:
   weaponSocket: {fileID: 2266657862691606315}
   leftWeaponSocket: {fileID: 2654544925610763047}
   aimCamera: {fileID: 5351823260458564845}
-  audioSource: {fileID: 0}
   pickupRange: 3
 --- !u!114 &4534172976725684174
 MonoBehaviour:
@@ -302,8 +301,7 @@ MonoBehaviour:
   gravity: 25
   coyoteTime: 0.1
   jumpBufferTime: 0.15
-  bhopBoost: 1
-  maxBhopSpeed: 10
+  bhopSpeedMultiplier: 1.3
   standHeight: 2
   crouchHeight: 1.2
   crouchTransitionSpeed: 8
@@ -316,13 +314,8 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   wallCheckDistance: 0.5
-  wallJumpUpSpeed: 7.5
   wallJumpPushSpeed: 6
   maxWallJumps: 2
-  wallRunMinSpeed: 5
-  wallRunMaxTime: 1.2
-  wallRunGravity: 5
-  wallRunMinHeight: 1
 --- !u!114 &1267495696908505774
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -389,6 +382,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Shooter.Chat.PlayerProximityVoice
   minimumDistance: 2
   maximumDistance: 18
+  remotePlaybackGain: 1.5
 --- !u!114 &2448029761257275672
 MonoBehaviour:
   m_ObjectHideFlags: 0

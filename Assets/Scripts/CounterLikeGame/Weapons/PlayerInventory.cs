@@ -99,7 +99,7 @@ public class PlayerInventory : MonoBehaviourPunCallbacks
         if (!Commit(gun, dual, magazine, reserve, consumption)) return false;
         if (previous != null && previous != gun)
         {
-            Vector3 position = transform.position + Vector3.up * 1.5f;
+            Vector3 position = transform.position + Vector3.up * (1.5f * transform.lossyScale.y);
             if (wasDual)
             {
                 ThrowGun(previous, oldMagazine / 2, oldReserve / 2, position, transform.forward);
@@ -116,7 +116,7 @@ public class PlayerInventory : MonoBehaviourPunCallbacks
             direction.sqrMagnitude < 0.01f) return;
         GunDefinition current = weapon.CurrentGun;
         if (Vector3.Distance(position, transform.position) > maxPickupDistance)
-            position = transform.position + Vector3.up * 1.5f;
+            position = transform.position + Vector3.up * (1.5f * transform.lossyScale.y);
         authority.GetAmmo(current, out int magazine, out int reserve);
         bool dual = weapon.IsDual;
         int droppedMagazine = dual ? magazine / 2 : magazine;

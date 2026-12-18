@@ -247,7 +247,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         gun.name = shownGun.Prefab.name; // sin "(Clone)", para encontrar el cañon por nombre
 
         // Los huesos del modelo estan escalados (x100): dividimos para quedar en metros.
-        float boneScale = hand.lossyScale.x;
+        float boneScale = hand.lossyScale.x / transform.lossyScale.x; // relativo al jugador (el prefab puede estar escalado)
         float scale = IsPistol() ? pistolScale : gunScale;
         gun.transform.localPosition = position / boneScale;
         gun.transform.localRotation = Quaternion.Euler(rotation);

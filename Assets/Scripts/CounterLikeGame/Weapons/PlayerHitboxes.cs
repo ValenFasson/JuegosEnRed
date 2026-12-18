@@ -57,7 +57,7 @@ public class PlayerHitboxes : MonoBehaviour
         if (headBone == null)
             return;
 
-        headHitbox.position = headBone.position + headBone.up * headOffset;
+        headHitbox.position = headBone.position + headBone.up * (headOffset * transform.lossyScale.y);
         headHitbox.rotation = headBone.rotation;
     }
 

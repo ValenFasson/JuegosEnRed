@@ -241,7 +241,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         // El cliente manda desde donde disparo (la camara cambia de altura al agacharse).
         // Si el origen queda muy lejos del jugador no se le cree y se usa la altura de ojos.
         if (Vector3.Distance(origin, transform.position) > maxOriginDistance)
-            origin = transform.position + Vector3.up * eyeHeight;
+            origin = transform.position + Vector3.up * (eyeHeight * transform.lossyScale.y);
 
         // La escopeta tira varios perdigones, cada uno con su desvio.
         for (int i = 0; i < gun.ProjectilesPerShot; i++)
