@@ -12,8 +12,7 @@ using UnityEngine.Localization.Settings;
 namespace Shooter.Chat
 {
     [DisallowMultipleComponent]
-    [RequireComponent(typeof(PhotonView), typeof(Recorder), typeof(Speaker))]
-    [RequireComponent(typeof(AudioSource))]
+    [RequireComponent(typeof(PhotonView), typeof(Recorder))]
     public sealed class PlayerProximityVoice : MonoBehaviourPun
     {
         [SerializeField, Min(0.1f)] private float minimumDistance = 2f;
@@ -40,10 +39,9 @@ namespace Shooter.Chat
         private int connectRetries;
         private int micRetries;
         private bool isLocal;
-        private volatile bool boostRemotePlayback;
+        private VoicePlaybackGain playbackGain;
 
         private static string statusKey = "VoiceWaitingAvatar";
-        private static object[] statusArguments = System.Array.Empty<object>();
 
         public static string LocalStatus
         {
@@ -55,7 +53,7 @@ namespace Shooter.Chat
                 }
 
                 return LocalizationSettings.StringDatabase.GetLocalizedString(
-                    "UI", statusKey, statusArguments);
+                    "UI", statusKey);
             }
         }
 
@@ -63,8 +61,17 @@ namespace Shooter.Chat
         {
             player = GetComponent<ShooterPlayer>();
             recorder = GetComponent<Recorder>();
-            speaker = GetComponent<Speaker>();
-            audioSource = GetComponent<AudioSource>();
+            // Match PhotonVoiceView's lookup for both head-mounted and legacy root speakers.
+            speaker = GetComponentInChildren<Speaker>(true);
+            if (speaker == null)
+            {
+                Debug.LogError("Missing Photon Voice speaker.", this);
+                enabled = false;
+                return;
+            }
+
+            audioSource = speaker.GetComponent<AudioSource>();
+            playbackGain = speaker.gameObject.AddComponent<VoicePlaybackGain>();
 
             recorder.TransmitEnabled = false;
             recorder.RecordingEnabled = false;
@@ -72,6 +79,7 @@ namespace Shooter.Chat
             recorder.UseMicrophoneTypeFallback = true;
 
             audioSource.spatialBlend = 1f;
+            audioSource.spread = 0f;
             audioSource.rolloffMode = AudioRolloffMode.Linear;
             audioSource.minDistance = minimumDistance;
             audioSource.maxDistance = Mathf.Max(minimumDistance + 0.1f, maximumDistance);
@@ -136,7 +144,7 @@ namespace Shooter.Chat
                 {
                     RetryConnection();
 
-                    SetStatus("VoiceConnecting", voiceClient.ClientState);
+                    SetStatus("VoiceConnecting");
                 }
 
                 return;
@@ -147,7 +155,7 @@ namespace Shooter.Chat
             bool audible = !flow.IsBusy && CanSpeak(flow);
 
             audioSource.mute = isLocal || !audible;
-            boostRemotePlayback = !isLocal && audible && speaker.IsPlaying;
+            playbackGain.Gain = !isLocal && audible ? remotePlaybackGain : 1f;
 
             if (!isLocal)
             {
@@ -248,12 +256,11 @@ namespace Shooter.Chat
             return flow.CanRunRounds && rounds != null && rounds.IsAlive(photonView.OwnerActorNr) && (rounds.Phase == RoundPhase.Countdown || rounds.Phase == RoundPhase.Playing);
         }
 
-        private void SetStatus(string key, params object[] arguments)
+        private void SetStatus(string key)
         {
             if (isLocal)
             {
                 statusKey = key;
-                statusArguments = arguments;
             }
         }
 
@@ -270,19 +277,9 @@ namespace Shooter.Chat
                 audioSource.mute = true;
             }
 
-            boostRemotePlayback = false;
-        }
-
-        private void OnAudioFilterRead(float[] data, int channels)
-        {
-            if (!boostRemotePlayback || remotePlaybackGain <= 1f)
+            if (playbackGain != null)
             {
-                return;
-            }
-
-            for (int i = 0; i < data.Length; i++)
-            {
-                data[i] *= remotePlaybackGain;
+                playbackGain.Gain = 1f;
             }
         }
 

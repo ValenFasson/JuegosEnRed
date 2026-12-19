@@ -85,8 +85,6 @@ GameObject:
   - component: {fileID: 2607279577413955094}
   - component: {fileID: 2448029761257275672}
   - component: {fileID: 6621675800215443596}
-  - component: {fileID: 1588785995473001025}
-  - component: {fileID: 5175494987728802283}
   - component: {fileID: 2141923778589558776}
   - component: {fileID: 5394280957755963262}
   - component: {fileID: 9000000000000000001}
@@ -448,7 +446,7 @@ AudioSource:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5064118039399929143}
+  m_GameObject: {fileID: 8855764374457368489}
   m_Enabled: 1
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
@@ -545,7 +543,7 @@ MonoBehaviour:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 5064118039399929143}
+  m_GameObject: {fileID: 8855764374457368489}
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: dd7fea91fe63f4e1b884ef1e16a975c3, type: 3}
@@ -1171,6 +1169,8 @@ GameObject:
   m_Component:
   - component: {fileID: 6298873693059146749}
   - component: {fileID: 7855767696323748674}
+  - component: {fileID: 1588785995473001025}
+  - component: {fileID: 5175494987728802283}
   m_Layer: 0
   m_Name: Head
   m_TagString: Untagged
