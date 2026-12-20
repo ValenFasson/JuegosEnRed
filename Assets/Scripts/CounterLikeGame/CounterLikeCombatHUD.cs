@@ -1,35 +1,43 @@
 using Photon.Pun;
 using UnityEngine;
+using UnityEngine.UI;
 
-/// <summary>
-/// Crea el HUD del jugador (vida, arma, balas, mira, cartel de agarrar, mira del sniper)
-/// solo para el jugador local.
-/// El HUD es un prefab con Canvas: Assets/Prefabs/UI/PlayerHUD.prefab.
-/// Para cambiar como se ve, abri ese prefab; lo que actualiza los valores es PlayerHudView.
-/// </summary>
+// El Canvas vive fuera de la jerarquia escalada del avatar y no captura clicks.
 [RequireComponent(typeof(PhotonView))]
 public sealed class CounterLikeCombatHUD : MonoBehaviourPun
 {
-    [Tooltip("Prefab del HUD (Canvas). Se instancia solo para el jugador local.")]
-    [SerializeField] private PlayerHudView hudPrefab;
-
     private PlayerHudView hud;
-
-    private bool IsLocalPlayer => !PhotonNetwork.InRoom || photonView.IsMine;
 
     private void Start()
     {
-        if (!IsLocalPlayer || hudPrefab == null)
+        if (PhotonNetwork.InRoom && (!photonView.IsMine ||
+            photonView.OwnerActorNr != PhotonNetwork.LocalPlayer.ActorNumber))
             return;
 
-        hud = Instantiate(hudPrefab);
-        hud.name = hudPrefab.name;
+        var root = new GameObject("Combat HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        var canvas = root.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = -1; // debajo de pausa, chat y resultados
+        var scaler = root.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920, 1080);
+        scaler.matchWidthOrHeight = .5f;
+        hud = root.AddComponent<PlayerHudView>();
         hud.Bind(gameObject);
+    }
+
+    private void OnEnable()
+    {
+        if (hud != null) hud.gameObject.SetActive(true);
+    }
+
+    private void OnDisable()
+    {
+        if (hud != null) hud.gameObject.SetActive(false);
     }
 
     private void OnDestroy()
     {
-        if (hud != null)
-            Destroy(hud.gameObject);
+        if (hud != null) Destroy(hud.gameObject);
     }
 }

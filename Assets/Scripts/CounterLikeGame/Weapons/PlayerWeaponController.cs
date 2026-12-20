@@ -50,6 +50,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private float nextLocalShotTime;
     private float lastShotTime = -100f;
     private bool isReloading;
+    private float reloadStarted;
     private bool isAiming;
     private WeaponPickup lookedPickup;
     private PowerUpPickup nearbyPickup;
@@ -65,6 +66,8 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     public bool IsDual => isDual;
     public bool IsAiming => isAiming;
     public bool IsReloading => isReloading;
+    public float ReloadProgress => isReloading && currentGun != null
+        ? Mathf.Clamp01((Time.time - reloadStarted) / Mathf.Max(.001f, currentGun.ReloadTime)) : 0f;
     public float LastShotTime => lastShotTime;
     public Transform RightVisual => rightVisual != null ? rightVisual.transform : null;
     public Transform LeftVisual => leftVisual != null ? leftVisual.transform : null;
@@ -436,6 +439,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
             return;
         }
 
+        reloadStarted = Time.time;
         isReloading = true;
         PlaySound(currentGun.Audio.Reload);
         PlayAnimation(rightAnimation, currentGun.Animations.Reload);
@@ -476,26 +480,19 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     // =====================================================================
 
     /// <summary>Texto del cartel de abajo de la mira ("" si no hay nada para agarrar). Lo muestra el PlayerHUD.</summary>
-    public string PickupPrompt
+    public string GetPickupPrompt(bool english)
     {
-        get
-        {
-            if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable)
-                return "";
-
-            if (nearbyPickup != null && (lookedPickup == null ||
-                (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
-                (lookedPickup.transform.position - transform.position).sqrMagnitude))
-                return "[F] Recoger " + nearbyPickup.DisplayName;
-
-            if (lookedPickup == null)
-                return "";
-
-            if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
-                return "[F] Doble " + lookedPickup.Gun.GunName;
-
-            return "[F] Agarrar " + lookedPickup.Gun.GunName;
-        }
+        if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable)
+            return "";
+        if (nearbyPickup != null && (lookedPickup == null ||
+            (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
+            (lookedPickup.transform.position - transform.position).sqrMagnitude))
+            return (english ? "[F] Pick up " : "[F] Recoger ") + nearbyPickup.DisplayName;
+        if (lookedPickup == null)
+            return "";
+        if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
+            return (english ? "[F] Dual " : "[F] Doble ") + lookedPickup.Gun.GunName;
+        return (english ? "[F] Pick up " : "[F] Agarrar ") + lookedPickup.Gun.GunName;
     }
 
     // =====================================================================
