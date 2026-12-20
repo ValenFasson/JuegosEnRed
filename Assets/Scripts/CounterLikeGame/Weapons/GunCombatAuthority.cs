@@ -137,14 +137,12 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
             !RoundCombatContext.Accepts(match, round, shooterActor))
             return;
 
-        FinalKillcam.RecordShot(shooterActor, sequence);
+        GunDefinition gun = FindGun(gunName);
+        if (gun == null) return;
+        FinalKillcam.RecordShot(shooterActor, sequence, gun, origin, direction);
 
         // El que disparo ya creo su bala visual al apretar el click (para no sentir lag).
         if (photonView.IsMine && !PhotonNetwork.IsMasterClient)
-            return;
-
-        GunDefinition gun = FindGun(gunName);
-        if (gun == null)
             return;
 
         // El disparo de otro jugador: lo escuchamos en 3D desde su posicion.

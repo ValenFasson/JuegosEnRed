@@ -46,10 +46,12 @@ public sealed class FinalKillcam : MonoBehaviour
     private KillcamTrack winner;
     private Camera original, replay;
     private GameObject stage, actors;
-    private readonly Queue<float> shots = new Queue<float>();
+    private readonly Queue<KillcamTrack.Fire> shots = new Queue<KillcamTrack.Fire>();
+    private readonly List<KillcamTracer> tracers = new List<KillcamTracer>();
+    private readonly RaycastHit[] obstacles = new RaycastHit[24];
+    private int lastSequence;
     private float lastFire;
     internal static bool Playing => active != null && active.stage != null;
-    private Transform weapon;
     private GunDefinition gun;
     private CombatReticle reticle;
     private RectTransform progress;
@@ -86,10 +88,10 @@ public sealed class FinalKillcam : MonoBehaviour
         track.Capture(player, pivot, pitch, dead);
     }
 
-    internal static void RecordShot(int actor, int sequence)
+    internal static void RecordShot(int actor, int sequence, GunDefinition gun, Vector3 origin, Vector3 direction)
     {
         if (active != null && active.stage == null && active.tracks.TryGetValue(actor, out var track))
-            track.RecordShot(sequence);
+            track.RecordShot(sequence, gun, origin, direction);
     }
 
     private void LateUpdate()
@@ -105,35 +107,35 @@ public sealed class FinalKillcam : MonoBehaviour
         if (remaining > Playback) return;
         if (stage == null && !Begin()) return;
         float elapsed = Playback - remaining;
-        float time = elapsed < ImpactAt
-            ? Mathf.Lerp(start, impact, elapsed / ImpactAt)
-            : Mathf.Lerp(impact, end, (elapsed - ImpactAt) / (Playback - ImpactAt));
+        // Dar tiempo en pantalla al vuelo final, incluso en disparos a quemarropa.
+        float slowStart = Mathf.Max(start, impact - Mathf.Max(.15f, flight));
+        const float slowAt = ImpactAt - .55f;
+        float time = elapsed < slowAt
+            ? Mathf.Lerp(start, slowStart, elapsed / slowAt)
+            : elapsed < ImpactAt
+                ? Mathf.Lerp(slowStart, impact, (elapsed - slowAt) / (ImpactAt - slowAt))
+                : Mathf.Lerp(impact, end, (elapsed - ImpactAt) / (Playback - ImpactAt));
 
         foreach (var track in tracks.Values)
             if (track != winner) track.Sample(time);
         Pose eye = winner.Sample(time);
-        float sinceShot = time - (impact - flight);
-        // Corrige el desfase de la interpolacion de red con el disparo validado.
-        float aim = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.32f, 0, sinceShot));
-        Vector3 direction = shot.Point - shot.Origin;
-        Quaternion aimRotation = direction.sqrMagnitude > .001f ? Quaternion.LookRotation(direction) : eye.rotation;
-        replay.transform.SetPositionAndRotation(Vector3.Lerp(eye.position, shot.Origin, aim),
-            Quaternion.Slerp(eye.rotation, aimRotation, aim));
+        FollowEyes(eye, time - (impact - flight));
 
-        if (shots.Count > 0 && time >= shots.Peek())
+        while (shots.Count > 0 && time >= shots.Peek().time)
         {
-            while (shots.Count > 0 && time >= shots.Peek()) lastFire = shots.Dequeue();
-            if (gun != null && gun.Audio.Shot != null)
-                stage.GetComponent<AudioSource>().PlayOneShot(gun.Audio.Shot, .65f);
+            var fire = shots.Dequeue();
+            if (fire.sequence != lastSequence)
+            {
+                lastSequence = fire.sequence;
+                lastFire = fire.time;
+                if (fire.gun != null && fire.gun.Audio.Shot != null)
+                    stage.GetComponent<AudioSource>().PlayOneShot(fire.gun.Audio.Shot, .65f);
+            }
+            Launch(fire);
         }
+        foreach (var tracer in tracers) tracer.Sample(time);
         float kick = Mathf.Clamp01(1 - (time - lastFire) / .18f);
-        if (weapon != null)
-        {
-            Pose socket = winner.Socket;
-            weapon.localPosition = winner.PlayerScale * (socket.position + socket.rotation * gun.FirstPersonPosition)
-                - Vector3.forward * (.05f * kick);
-            weapon.localRotation = Quaternion.Euler(-7 * kick, 0, 0) * socket.rotation;
-        }
+        winner.PoseHands(lastSequence, kick);
         if (!hit && elapsed >= ImpactAt)
         {
             hit = true;
@@ -141,6 +143,47 @@ public sealed class FinalKillcam : MonoBehaviour
         }
         reticle.Refresh(replay.transform.forward, 6 + kick * 7, true, false);
         progress.anchorMax = new Vector2(elapsed / Playback, 1);
+    }
+
+    private void FollowEyes(Pose eye, float sinceShot)
+    {
+        float aim = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(-.32f, 0, sinceShot));
+        Vector3 direction = shot.Point - shot.Origin;
+        Quaternion rotation = direction.sqrMagnitude > .001f ? Quaternion.LookRotation(direction) : eye.rotation;
+        replay.transform.SetPositionAndRotation(Vector3.Lerp(eye.position, shot.Origin, aim),
+            Quaternion.Slerp(eye.rotation, rotation, aim));
+    }
+
+    private void Launch(KillcamTrack.Fire fire)
+    {
+        if (fire.gun == null || fire.gun.ProjectilePrefab == null) return;
+        Vector3 from = winner.Muzzle(fire.sequence, fire.origin);
+        Vector3 to = shot.Point;
+        float duration = flight;
+        if (!fire.decisive)
+        {
+            float range = fire.gun.Range;
+            int count = Physics.RaycastNonAlloc(fire.origin, fire.direction, obstacles, range,
+                Physics.DefaultRaycastLayers & ~PlayerRagdoll.Mask, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                if (obstacles[i].collider.GetComponentInParent<ShooterPlayer>() != null) continue;
+                range = Mathf.Min(range, obstacles[i].distance);
+            }
+            to = fire.origin + fire.direction * range;
+            duration = range / fire.gun.ProjectileSpeed;
+        }
+        KillcamTracer tracer = null;
+        foreach (var available in tracers)
+            if (available.Available) { tracer = available; break; }
+        if (tracer == null)
+        {
+            var source = fire.gun.ProjectilePrefab.GetComponentInChildren<MeshRenderer>(true);
+            if (source == null) return;
+            tracer = new KillcamTracer(actors.transform, source);
+            tracers.Add(tracer);
+        }
+        tracer.Launch(from, to, fire.time, duration);
     }
 
     private bool Begin()
@@ -155,14 +198,16 @@ public sealed class FinalKillcam : MonoBehaviour
         end = Mathf.Min(target.End, impact + .68f);
         gun = GunDefinition.FindByName(shot.Weapon);
         flight = gun != null && gun.UseProjectile
-            ? Mathf.Min(impact - start, Vector3.Distance(shot.Origin, shot.Point) / gun.ProjectileSpeed) : 0;
+            ? Mathf.Min(impact - start, Mathf.Max(.07f, Vector3.Distance(shot.Origin, shot.Point) / gun.ProjectileSpeed)) : 0;
 
         lastFire = float.NegativeInfinity;
-        winner.ScheduleShots(shots, shot.Sequence, impact - flight, start);
+        lastSequence = -1;
+        winner.ScheduleShots(shots, shot, gun, impact - flight, start);
         stage = new GameObject("Final kill replay", typeof(AudioSource));
         replay = stage.AddComponent<Camera>();
         replay.CopyFrom(original);
         replay.fieldOfView = 90;
+        replay.nearClipPlane = .03f;
         original.enabled = false;
         foreach (var player in FindObjectsByType<PlayerAnimation>(FindObjectsSortMode.None)) Hide(player);
         foreach (var pickup in FindObjectsByType<WeaponPickup>(FindObjectsSortMode.None)) Hide(pickup);
@@ -171,9 +216,7 @@ public sealed class FinalKillcam : MonoBehaviour
         // Las copias estan en coordenadas de mundo, fuera de la camara.
         actors.transform.SetParent(transform, true);
         foreach (var track in tracks.Values)
-            if (track != winner) track.CreateCopy(actors.transform);
-        weapon = KillcamTrack.CreateWeapon(gun, stage.transform);
-        if (weapon != null) weapon.localScale *= winner.PlayerScale;
+            track.CreateCopy(actors.transform, track == winner ? replay.transform : null);
         BuildOverlay();
         return true;
     }
@@ -241,6 +284,7 @@ public sealed class FinalKillcam : MonoBehaviour
         }
         stage = null;
         shots.Clear();
+        tracers.Clear();
         hit = false;
     }
 }
