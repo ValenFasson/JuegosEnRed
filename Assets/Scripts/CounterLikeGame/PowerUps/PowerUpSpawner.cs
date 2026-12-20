@@ -19,7 +19,7 @@ public class PowerUpSpawner : MonoBehaviourPunCallbacks
 
     [SerializeField] private Transform[] spawnPoints;
     [SerializeField] private PowerUpPickup[] prefabs;
-    [SerializeField, Min(0)] private int weaponCount = 3;
+    [SerializeField, Min(0)] private int weaponCount = 8;
     [SerializeField, Min(0)] private int powerUpCount = 2;
 
     private PowerUpPickup[] instances;

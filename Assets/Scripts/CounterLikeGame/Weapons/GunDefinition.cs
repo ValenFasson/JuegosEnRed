@@ -53,6 +53,8 @@ public sealed class GunDefinition : ScriptableObject, IGun
 
     [Header("Presentation")]
     [SerializeField] private GameObject prefab;
+    [SerializeField, Min(0.1f), Tooltip("Escala del arma en el mapa y al soltarla.")]
+    private float pickupScale = 1.6f;
     [SerializeField] private Vector3 firstPersonPosition;
     [SerializeField, Tooltip("Correccion de la mano derecha para esta arma (se suma al agarre de FirstPersonBody).")]
     private Vector3 rightHandOffset;
@@ -107,6 +109,7 @@ public sealed class GunDefinition : ScriptableObject, IGun
     }
 
     public GameObject Prefab => prefab;
+    public float PickupScale => pickupScale;
     public Vector3 FirstPersonPosition => firstPersonPosition;
     public Vector3 RightHandOffset => rightHandOffset;
     public Vector3 LeftHandOffset => leftHandOffset;

@@ -114,6 +114,7 @@ public class WeaponPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCallb
         GameObject visual = Instantiate(gun.Prefab, transform);
         visual.transform.localPosition = Vector3.zero;
         visual.transform.localRotation = Quaternion.identity;
+        visual.transform.localScale *= gun.PickupScale;
 
         // Medimos el modelo para que el collider tenga su tamaño.
         Renderer[] renderers = visual.GetComponentsInChildren<Renderer>();
@@ -134,6 +135,7 @@ public class WeaponPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCallb
             Destroy(modelColliders[i]);
 
         transform.rotation = savedRotation;
+        WeaponNameTag.Create(transform, gun.GunName, GetComponent<BoxCollider>());
     }
 
     /// <summary>Lo llama el Master Client cuando alguien la agarra.</summary>

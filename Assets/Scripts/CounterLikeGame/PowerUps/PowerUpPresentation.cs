@@ -31,10 +31,15 @@ public class PowerUpPresentation : MonoBehaviour
 
     public void ConfigureFrom(PowerUpPresentation source, Transform symbol)
     {
-        floatingSymbol = symbol;
         floatHeight = source.floatHeight;
         floatFrequency = source.floatFrequency;
         rotationSpeed = source.rotationSpeed;
+        SetFloatingSymbol(symbol);
+    }
+
+    public void SetFloatingSymbol(Transform symbol)
+    {
+        floatingSymbol = symbol;
         InitializePose();
     }
 

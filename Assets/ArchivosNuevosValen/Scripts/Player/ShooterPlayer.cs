@@ -31,6 +31,7 @@ namespace Shooter.Players
         private int confirmedRound = -1;
 
         public bool IsInitialized { get; private set; }
+        public static Camera LocalCamera { get; private set; }
 
         public bool IsLocal => local;
         public bool IsLobbyAvatar => lobby;
@@ -154,6 +155,8 @@ namespace Shooter.Players
 
             if (local)
             {
+                if (LocalCamera == playerCamera) LocalCamera = null;
+
                 if (audioListener != null)
                 {
                     audioListener.enabled = false;
@@ -191,6 +194,7 @@ namespace Shooter.Players
         private void ConfigureCamera()
         {
             playerCamera.enabled = local;
+            if (local) LocalCamera = playerCamera;
 
             if (local && ShooterSceneFlow.Active != null)
             {

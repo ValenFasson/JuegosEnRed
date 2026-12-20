@@ -11,6 +11,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
 {
     [SerializeField] private PowerUpType type;
     [SerializeField] private GunDefinition gun;
+    [SerializeField] private Transform weaponDisplay;
     [SerializeField] private float speedMultiplier = 1.5f;
     [SerializeField] private float healingAmount = 25f;
     [SerializeField] private float damageMultiplier = 2f;
@@ -20,6 +21,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
 
     private Collider triggerCollider;
     private Renderer[] visuals;
+    private WeaponNameTag nameTag;
     private double availableAt;
     private double nextRequestAt;
     private int revision;
@@ -53,9 +55,30 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
         GameObject visualPrefab = gun != null ? gun.Prefab : null;
         if (visualPrefab != null)
         {
-            GameObject model = Instantiate(visualPrefab, transform);
+            Transform pivot = transform;
+            if (weaponDisplay != null)
+            {
+                Transform display = Instantiate(weaponDisplay, transform, false);
+                pivot = display.Find("FloatingSymbol");
+                if (!TryGetComponent(out PowerUpPresentation presentation))
+                    presentation = gameObject.AddComponent<PowerUpPresentation>();
+                presentation.SetFloatingSymbol(pivot);
+            }
+
+            GameObject model = Instantiate(visualPrefab, pivot);
             model.transform.localPosition = Vector3.zero;
             model.transform.localRotation = Quaternion.identity;
+            model.transform.localScale *= gun.PickupScale;
+
+            // El origen de cada arma está en la empuñadura. Girar sobre su centro visual.
+            Renderer[] parts = model.GetComponentsInChildren<Renderer>(true);
+            if (parts.Length > 0)
+            {
+                Bounds bounds = parts[0].bounds;
+                for (int i = 1; i < parts.Length; i++)
+                    bounds.Encapsulate(parts[i].bounds);
+                model.transform.position += pivot.position - bounds.center;
+            }
             foreach (Collider modelCollider in model.GetComponentsInChildren<Collider>(true))
                 modelCollider.enabled = false;
             foreach (Rigidbody modelBody in model.GetComponentsInChildren<Rigidbody>(true))
@@ -63,6 +86,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
                 modelBody.isKinematic = true;
                 modelBody.useGravity = false;
             }
+            nameTag = WeaponNameTag.Create(transform, gun.GunName);
         }
         visuals = GetComponentsInChildren<Renderer>(true);
     }
@@ -82,6 +106,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
             Destroy(old.gameObject);
         }
         type = prefab.type; gun = prefab.gun;
+        weaponDisplay = prefab.weaponDisplay;
         speedMultiplier = prefab.speedMultiplier; healingAmount = prefab.healingAmount;
         damageMultiplier = prefab.damageMultiplier; duration = prefab.duration;
         respawnSeconds = prefab.respawnSeconds; collectionDistance = prefab.collectionDistance;
@@ -335,6 +360,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
 
         visible = value;
         triggerCollider.enabled = value;
+        if (nameTag != null) nameTag.gameObject.SetActive(value);
         foreach (Renderer visual in visuals)
             visual.enabled = value;
     }

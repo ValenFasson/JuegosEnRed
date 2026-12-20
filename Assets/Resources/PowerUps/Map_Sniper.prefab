@@ -95,5 +95,6 @@ MonoBehaviour:
   healingAmount: 25
   damageMultiplier: 2
   duration: 10
-  respawnSeconds: 15
+  weaponDisplay: {fileID: 1659040536413309704, guid: dff81f521f1a4e6285cdf2130b54491a, type: 3}
+  respawnSeconds: 8
   collectionDistance: 2.5

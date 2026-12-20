@@ -5723,7 +5723,7 @@ MonoBehaviour:
   - {fileID: 2076268591341847551, guid: be5be5e1ba1d405418a460723686e750, type: 3}
   - {fileID: 1375812304776132768, guid: 0dc06335a3ac9f84ab9e3026396fc08f, type: 3}
   - {fileID: 5581646638293121125, guid: 9285a4d6b318ada43abca855eb13f008, type: 3}
-  weaponCount: 3
+  weaponCount: 8
   powerUpCount: 2
 --- !u!114 &267078957
 MonoBehaviour:
