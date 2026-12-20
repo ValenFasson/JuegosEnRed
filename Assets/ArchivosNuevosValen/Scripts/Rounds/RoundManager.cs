@@ -101,6 +101,27 @@ namespace Shooter.Rounds
 
         private void Update()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            // Read input every frame, before the throttled network tick.
+            if (UnityEngine.InputSystem.Keyboard.current?.f8Key.wasPressedThisFrame == true &&
+                PhotonNetwork.InRoom && !Shooter.Chat.RoomTextChat.IsEditing && !ShooterFlowHud.IsLeaveOpen)
+            {
+                if (!PhotonNetwork.IsMasterClient)
+                {
+                    Debug.LogWarning("[Debug] Presioná F8 en el Master Client para ganar la partida.");
+                }
+                else if (ShooterSceneFlow.Active != null && CanRunRounds())
+                {
+                    RoundState win = state?.DebugWinMatch(PhotonNetwork.LocalPlayer.ActorNumber);
+                    if (win != null)
+                    {
+                        PublishState(win);
+                        nextTick = Time.unscaledTime + TickInterval;
+                        return;
+                    }
+                }
+            }
+#endif
             if (!CanAdvance())
             {
                 return;

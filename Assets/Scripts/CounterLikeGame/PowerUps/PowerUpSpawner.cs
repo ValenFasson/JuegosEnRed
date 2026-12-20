@@ -12,8 +12,10 @@ public class PowerUpSpawner : MonoBehaviourPunCallbacks
 {
     public const string ScenePath = "Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/FPS1.unity";
     public const string SecondScenePath = "Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/FPS2.unity";
+    public const string ThirdScenePath = "Assets/ArchivosNuevosValen/Scenes/GameFlowScenes/FPS3.unity";
 
-    public static bool IsFPSScene(Scene scene) => scene.IsValid() && (scene.path == ScenePath || scene.path == SecondScenePath);
+    public static bool IsFPSScene(Scene scene) =>
+        scene.IsValid() && scene.path is ScenePath or SecondScenePath or ThirdScenePath;
 
     [SerializeField] private Transform[] spawnPoints;
     [SerializeField] private PowerUpPickup[] prefabs;

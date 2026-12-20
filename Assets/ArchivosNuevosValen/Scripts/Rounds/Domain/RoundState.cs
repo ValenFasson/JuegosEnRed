@@ -51,6 +51,20 @@ namespace Shooter.Rounds
             Statistics = statistics ?? MatchStatistics.Empty(actors.Length);
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal RoundState DebugWinMatch(int actor)
+        {
+            if (Phase != RoundPhase.Countdown && Phase != RoundPhase.Playing) return null;
+            int index = Array.IndexOf(Actors, actor);
+            if (index < 0 || Array.IndexOf(Alive, actor) < 0) return null;
+
+            int[] scores = (int[])Scores.Clone();
+            scores[index] = TargetScore;
+            return new RoundState(Revision + 1, Number, RoundPhase.MatchEnded, 0, actor,
+                Actors, scores, new[] { actor }, Participants, Statistics);
+        }
+#endif
+
         public int ScoreOf(int actor)
         {
             int index = Array.IndexOf(Actors, actor);

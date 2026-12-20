@@ -12,7 +12,7 @@ public sealed class ShooterRemoteConfigService : MonoBehaviour
 
     [Header("Default Configuration")]
     [SerializeField] private bool mapRotationEnabled = true;
-    [SerializeField] private string mapRotation = "FPS1,FPS2";
+    [SerializeField] private string mapRotation = "FPS1,FPS2,FPS3";
     [SerializeField] private string defaultMap = "FPS1";
 
     public bool MapRotationEnabled => mapRotationEnabled;
