@@ -531,6 +531,14 @@ MonoBehaviour:
     m_Key: FinalKill
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000021
+    m_Key: SpectatePrevious
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000022
+    m_Key: SpectateNext
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

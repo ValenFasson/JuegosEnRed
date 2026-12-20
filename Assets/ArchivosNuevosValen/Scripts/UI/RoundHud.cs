@@ -27,6 +27,8 @@ namespace Shooter.UI
         private readonly StringBuilder text = new StringBuilder();
 
         private float nextRefresh;
+        private PlayerSpectator spectator;
+        private float showDeathUntil;
 
         private void Awake()
         {
@@ -43,6 +45,12 @@ namespace Shooter.UI
 
         private void Start()
         {
+            if (rounds != null && deathOverlay != null && rounds.UsesCombatHealth)
+            {
+                spectator = gameObject.AddComponent<PlayerSpectator>();
+                spectator.Bind(rounds, deathOverlay.transform.parent);
+            }
+
             if (status != null)
             {
                 status.richText = false;
@@ -80,6 +88,11 @@ namespace Shooter.UI
                 (flow == null || (flow.Phase == MatchFlowPhase.InMatch && !flow.IsBusy)) &&
                 !ShooterFlowHud.IsLeaveOpen && rounds.IsParticipant(actor) && !rounds.IsAlive(actor) &&
                 LocalizationSettings.InitializationOperation.IsDone;
+
+            if (!visible) showDeathUntil = 0;
+            else if (showDeathUntil == 0) showDeathUntil = Time.unscaledTime + 1.4f;
+            if (spectator != null && spectator.Watching && rounds.Phase == RoundPhase.Playing &&
+                Time.unscaledTime >= showDeathUntil) visible = false;
 
             deathOverlay.SetActive(visible);
             if (!visible) return;

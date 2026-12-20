@@ -89,6 +89,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
     private float networkPitch;
 
     // Los lee FirstPersonBody.
+    internal float ViewPitch => pitch;
     internal Transform HeldGun => rightGun != null ? rightGun.transform : null;
     internal GunDefinition HeldDefinition => shownGun;
     public GameObject Skin { get { return skin; } }
