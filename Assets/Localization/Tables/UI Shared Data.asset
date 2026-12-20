@@ -347,6 +347,14 @@ MonoBehaviour:
     m_Key: VoiceTransmitting
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000013
+    m_Key: DeathTitle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000014
+    m_Key: DeathCause
+    m_Metadata:
+      m_Items: []
   - m_Id: 356000000000012
     m_Key: VoiceStandby
     m_Metadata:

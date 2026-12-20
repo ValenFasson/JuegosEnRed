@@ -370,6 +370,14 @@ MonoBehaviour:
     m_Localized: Transmitting
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000013
+    m_Localized: ELIMINATED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000014
+    m_Localized: Eliminated by {0}
+    m_Metadata:
+      m_Items: []
   - m_Id: 356000000000012
     m_Localized: On standby
     m_Metadata:

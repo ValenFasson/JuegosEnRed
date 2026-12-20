@@ -19,6 +19,10 @@ namespace Shooter.UI
         [SerializeField] private ShooterSession session;
         [SerializeField] private TMP_Text status;
         [SerializeField] private TMP_Text countdown;
+        [SerializeField] private GameObject deathOverlay;
+        [SerializeField] private TMP_Text deathTitle;
+        [SerializeField] private TMP_Text deathCause;
+        [SerializeField] private TMP_Text deathStatus;
 
         private readonly StringBuilder text = new StringBuilder();
 
@@ -56,11 +60,39 @@ namespace Shooter.UI
             nextRefresh = Time.unscaledTime + RefreshInterval;
 
             RefreshCountdown();
+            RefreshDeathOverlay();
 
             if (LocalizationSettings.InitializationOperation.IsDone)
             {
                 RefreshStatus();
             }
+        }
+
+        private void RefreshDeathOverlay()
+        {
+            if (deathOverlay == null) return;
+
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+            int actor = PhotonNetwork.InRoom ? PhotonNetwork.LocalPlayer.ActorNumber : 0;
+            bool visible = actor > 0 && rounds.HasState &&
+                (rounds.Phase == RoundPhase.Playing || rounds.Phase == RoundPhase.RoundEnded) &&
+                (flow == null || (flow.Phase == MatchFlowPhase.InMatch && !flow.IsBusy)) &&
+                !ShooterFlowHud.IsLeaveOpen && rounds.IsParticipant(actor) && !rounds.IsAlive(actor) &&
+                LocalizationSettings.InitializationOperation.IsDone;
+
+            deathOverlay.SetActive(visible);
+            if (!visible) return;
+
+            deathTitle.text = Localize("DeathTitle");
+            deathCause.text = RoundCombatContext.TryGetKiller(actor, RoundCombatContext.MatchIndex,
+                rounds.RoundNumber, out int killer) && killer != actor
+                ? Localize("DeathCause", GetPlayerName(killer))
+                : Localize("RoundStatus", rounds.RoundNumber, GetLocalizedRoundPhase(rounds.Phase));
+
+            string result = rounds.Phase == RoundPhase.Playing
+                ? Localize("AlivePlayers", rounds.AliveCount)
+                : rounds.WinnerActor == 0 ? Localize("Draw") : Localize("Winner", GetPlayerName(rounds.WinnerActor));
+            deathStatus.text = result + "  |  " + Localize("WaitingNextRound");
         }
 
         private void RefreshStatus()
