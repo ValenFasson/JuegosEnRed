@@ -90,6 +90,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
 
     // Los lee FirstPersonBody.
     internal Transform HeldGun => rightGun != null ? rightGun.transform : null;
+    internal Transform LeftHeldGun => leftGun != null ? leftGun.transform : null;
     internal GunDefinition HeldDefinition => shownGun;
     public GameObject Skin { get { return skin; } }
     public GameObject SkinPrefab { get { return skinPrefab; } }
