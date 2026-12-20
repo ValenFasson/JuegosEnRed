@@ -175,6 +175,11 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        wallMask = wallMask.value & ~PlayerRagdoll.Mask;
+        if (controller != null)
+            controller.excludeLayers |= PlayerRagdoll.Mask;
+        foreach (Collider collider in GetComponents<Collider>())
+            collider.excludeLayers |= PlayerRagdoll.Mask;
         health = GetComponent<PlayerHealth>();
         stats = GetComponent<NetworkPlayerStats>();
         avatar = GetComponent<Shooter.Players.ShooterPlayer>();

@@ -318,7 +318,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
             return null;
 
         Ray ray = new Ray(aimCamera.transform.position, aimCamera.transform.forward);
-        RaycastHit[] hits = Physics.SphereCastAll(ray, 0.2f, pickupRange, ~0, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hits = Physics.SphereCastAll(ray, 0.2f, pickupRange, ~PlayerRagdoll.Mask, QueryTriggerInteraction.Ignore);
 
         // Nos quedamos con lo mas cercano que no sea nuestro propio cuerpo.
         RaycastHit closest = new RaycastHit();

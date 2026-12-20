@@ -370,7 +370,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
         Vector3 origin = player.position + Vector3.up * (1.4f * player.lossyScale.y);
         Vector3 delta = pickup.position + Vector3.up * 0.2f - origin;
         foreach (RaycastHit hit in Physics.RaycastAll(origin, delta.normalized, delta.magnitude,
-            ~0, QueryTriggerInteraction.Ignore))
+            ~PlayerRagdoll.Mask, QueryTriggerInteraction.Ignore))
         {
             Transform item = hit.collider.transform;
             if (item == player || item.IsChildOf(player) || item == pickup || item.IsChildOf(pickup)) continue;

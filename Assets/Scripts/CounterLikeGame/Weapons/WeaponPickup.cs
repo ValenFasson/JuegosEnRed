@@ -151,6 +151,7 @@ public class WeaponPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCallb
 
         // Todos arrancan en el mismo paso físico, sin esperar el primer paquete.
         body = GetComponent<Rigidbody>();
+        body.excludeLayers |= PlayerRagdoll.Mask;
         body.isKinematic = false;
         body.linearVelocity = throwVelocity;
         body.angularVelocity = transform.rotation * new Vector3(2f, 3f, 1f);

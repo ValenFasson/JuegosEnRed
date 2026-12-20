@@ -57,6 +57,8 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
     private GameObject skin;
     private GameObject skinPrefab; // de que modelo se creo, para saber si cambio
     private Animator animator;
+    private PlayerRagdoll ragdoll;
+    private Vector3 lastVelocity;
     private Transform chestBone;
     private Transform neckBone;
     private Transform headBone;
@@ -116,6 +118,22 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         if (animator == null)
             return;
 
+        if (health.IsDead)
+        {
+            if (!ragdoll.Active)
+            {
+                UpdateGunInHand();
+                ragdoll.Fall(lastVelocity);
+                if (movement.IsLocal)
+                    foreach (Renderer part in skin.GetComponentsInChildren<Renderer>(true))
+                        part.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            }
+            return;
+        }
+
+        if (ragdoll.Active)
+            Revive();
+
         if (movement.IsLocal)
             ReadLocalState();
         else
@@ -133,6 +151,12 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         if (animator == null)
             return;
 
+        if (ragdoll.Active)
+        {
+            ragdoll.ApplyPose();
+            return;
+        }
+
         AimChest();
 
         if (shownDual)
@@ -148,8 +172,28 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
     // Skin
     // =====================================================================
 
+    private void Revive()
+    {
+        ragdoll.ResetPose();
+        HideFromOwner(skin);
+        lastPosition = transform.position;
+        lastVelocity = Vector3.zero;
+        currentState = currentArmsState = "";
+        aimWeight = headWeight = armsWeight = 0f;
+    }
+
+    private void OnDisable()
+    {
+        if (skin != null && ragdoll != null && ragdoll.Active)
+            Revive();
+    }
+
+    private void OnDestroy() => ragdoll?.Dispose();
+
     private void CreateSkin()
     {
+        ragdoll?.Dispose();
+        ragdoll = null;
         skinPrefab = playerSkin.GetSkinPrefab();
 
         // Si ya habia una skin la borramos (el arma de la mano se borra con ella).
@@ -189,6 +233,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         rightArm = animator.GetBoneTransform(HumanBodyBones.RightUpperArm);
         leftArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
 
+        ragdoll = new PlayerRagdoll(animator);
         HideFromOwner(skin);
     }
 
@@ -209,11 +254,13 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
 
     private void UpdateGunInHand()
     {
-        if (shownGun == weapon.CurrentGun && shownDual == weapon.IsDual)
+        GunDefinition gun = health.IsDead ? null : weapon.CurrentGun;
+        bool dual = !health.IsDead && weapon.IsDual;
+        if (shownGun == gun && shownDual == dual)
             return;
 
-        shownGun = weapon.CurrentGun;
-        shownDual = weapon.IsDual;
+        shownGun = gun;
+        shownDual = dual;
 
         if (rightGun != null)
             Destroy(rightGun);
@@ -286,6 +333,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         Vector3 velocity = (transform.position - lastPosition) / Time.deltaTime;
         lastPosition = transform.position;
 
+        lastVelocity = velocity;
         Vector3 localVelocity = transform.InverseTransformDirection(velocity);
         animator.SetFloat("MoveX", localVelocity.x, moveDampTime, Time.deltaTime);
         animator.SetFloat("MoveY", localVelocity.z, moveDampTime, Time.deltaTime);
@@ -308,9 +356,6 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
     /// <summary>Elige el estado del Animator. El orden importa: gana el primero que se cumple.</summary>
     private string GetBodyState()
     {
-        if (health.IsDead)
-            return "Death";
-
         if (movement.IsSliding)
             return "Slide";
 
