@@ -291,7 +291,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
                 bool headshot = target.IsHeadshot(hit.collider);
                 float damage = gun.BaseDamage * (headshot ? gun.HeadshotMultiplier : 1f) *
                     (stats != null ? stats.DamageMultiplier : 1f);
-                target.ApplyDamageFromMaster(damage, shooterActor, sequence, incoming: -direction);
+                target.ApplyDamageFromMaster(damage, shooterActor, sequence, incoming: -direction, point: hit.point);
             }
 
             GameObject impact = gun.Effects.Impact;

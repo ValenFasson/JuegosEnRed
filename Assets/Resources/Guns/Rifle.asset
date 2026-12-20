@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Rifle
   m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
   gunName: Fusil
+  displayNameKey: WeaponRifle
   type: 2
   icon: {fileID: 0}
   fireMode: 1

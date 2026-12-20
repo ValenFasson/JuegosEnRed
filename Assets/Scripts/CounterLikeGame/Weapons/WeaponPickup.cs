@@ -232,7 +232,7 @@ public class WeaponPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCallb
             Bounds bounds = parts.Length > 0 ? parts[0].bounds : new Bounds(Vector3.zero, Vector3.one);
             for (int i = 1; i < parts.Length; i++) bounds.Encapsulate(parts[i].bounds);
             Bounds = bounds;
-            Tag = WeaponNameTag.Create(Root.transform, definition.GunName);
+            Tag = WeaponNameTag.Create(Root.transform, definition);
             Root.SetActive(false);
         }
     }

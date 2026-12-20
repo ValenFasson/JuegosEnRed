@@ -535,6 +535,26 @@ MonoBehaviour:
     m_Localized: Music volume
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000015
+    m_Localized: Pistol
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000016
+    m_Localized: Rifle
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000017
+    m_Localized: SMG
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000018
+    m_Localized: Shotgun
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000019
+    m_Localized: Sniper Rifle
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

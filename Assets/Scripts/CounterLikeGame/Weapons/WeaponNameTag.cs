@@ -8,11 +8,13 @@ using UnityEngine.UI;
 public sealed class WeaponNameTag : MonoBehaviour
 {
     private Canvas canvas;
+    private GunDefinition gun;
+    private TextMeshProUGUI label;
     private BoxCollider droppedWeapon;
 
     internal void BindDroppedWeapon(BoxCollider box) => droppedWeapon = box;
 
-    public static WeaponNameTag Create(Transform owner, string gunName, BoxCollider dropped = null)
+    public static WeaponNameTag Create(Transform owner, GunDefinition gun, BoxCollider dropped = null)
     {
         var root = new GameObject("Weapon Name", typeof(RectTransform), typeof(Canvas), typeof(Image));
         var rect = (RectTransform)root.transform;
@@ -30,7 +32,8 @@ public sealed class WeaponNameTag : MonoBehaviour
         var label = new GameObject("Name", typeof(RectTransform), typeof(TextMeshProUGUI))
             .GetComponent<TextMeshProUGUI>();
         label.transform.SetParent(rect, false);
-        label.text = gunName;
+        tag.gun = gun;
+        tag.label = label;
         label.richText = false;
         label.raycastTarget = false;
         label.color = Color.white;
@@ -38,7 +41,7 @@ public sealed class WeaponNameTag : MonoBehaviour
         label.fontStyle = FontStyles.Bold;
         label.alignment = TextAlignmentOptions.Center;
         label.textWrappingMode = TextWrappingModes.NoWrap;
-        rect.sizeDelta = new Vector2(Mathf.Ceil(label.preferredWidth) + 32f, 48f);
+        tag.RefreshName();
         label.rectTransform.anchorMin = Vector2.zero;
         label.rectTransform.anchorMax = Vector2.one;
         label.rectTransform.sizeDelta = Vector2.zero;
@@ -46,8 +49,17 @@ public sealed class WeaponNameTag : MonoBehaviour
         return tag;
     }
 
+    private void RefreshName()
+    {
+        string value = gun.DisplayName;
+        if (label.text == value) return;
+        label.text = value;
+        ((RectTransform)transform).sizeDelta = new Vector2(Mathf.Ceil(label.preferredWidth) + 32f, 48f);
+    }
+
     private void LateUpdate()
     {
+        RefreshName();
         Camera view = ShooterPlayer.LocalCamera;
         if (view == null) view = Camera.main;
         canvas.enabled = view != null && view.isActiveAndEnabled;

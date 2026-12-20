@@ -491,8 +491,8 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         if (lookedPickup == null)
             return "";
         if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
-            return (english ? "[F] Dual " : "[F] Doble ") + lookedPickup.Gun.GunName;
-        return (english ? "[F] Pick up " : "[F] Agarrar ") + lookedPickup.Gun.GunName;
+            return (english ? "[F] Dual " : "[F] Doble ") + lookedPickup.Gun.DisplayName;
+        return (english ? "[F] Pick up " : "[F] Agarrar ") + lookedPickup.Gun.DisplayName;
     }
 
     // =====================================================================

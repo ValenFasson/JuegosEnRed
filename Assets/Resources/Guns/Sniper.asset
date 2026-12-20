@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Sniper
   m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
   gunName: Sniper
+  displayNameKey: WeaponSniper
   type: 4
   icon: {fileID: 0}
   fireMode: 0

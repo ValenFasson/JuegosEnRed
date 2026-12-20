@@ -1,3 +1,4 @@
+using static CombatUi;
 using Photon.Pun;
 using Shooter.Players;
 using Shooter.Rounds;
@@ -8,26 +9,20 @@ using UnityEngine.UI;
 
 public sealed class PlayerHudView : MonoBehaviour
 {
-    private static readonly Color Panel = new Color(.025f, .055f, .09f, .87f);
-    private static readonly Color Track = new Color(.18f, .24f, .29f);
-    private static readonly Color Mint = new Color(.23f, .97f, .79f);
-    private static readonly Color Amber = new Color(1f, .72f, .24f);
-    private static readonly Color Red = new Color(1f, .28f, .24f);
-    private static readonly Color Ice = new Color(.73f, .83f, .91f);
-
     private PlayerHealth health;
     private PlayerWeaponController weapon;
     private NetworkPlayerStats stats;
     private PlayerMovement movement;
     private ShooterPlayer avatar;
     private ScopeOverlay scope;
-    private Transform view;
+    private Camera view;
+    private DamageNumbers damageNumbers;
     private RectTransform content;
     private CombatReticle reticle;
     private TMP_Text hp, gun, magazine, reserve, hint, prompt, effects;
     private Image life, trail, extra, ammo, progress, crossH, crossV;
     private float nextEffectUpdate;
-    private GunDefinition displayedGun;
+    private string displayedName;
     private bool displayedDual;
     private bool weaponLabelDirty = true;
     private int displayedHealth = -1;
@@ -43,25 +38,30 @@ public sealed class PlayerHudView : MonoBehaviour
         stats = player.GetComponent<NetworkPlayerStats>();
         avatar = player.GetComponent<ShooterPlayer>();
         scope = player.GetComponentInChildren<ScopeOverlay>(true);
-        var camera = player.GetComponentInChildren<Camera>(true);
-        view = camera != null ? camera.transform : player.transform;
+        view = player.GetComponentInChildren<Camera>(true);
         Build();
+        damageNumbers = new DamageNumbers((RectTransform)transform);
         content.gameObject.SetActive(false);
     }
 
     private void OnEnable() => PlayerHealth.HitConfirmed += OnHit;
     private void OnDisable() => PlayerHealth.HitConfirmed -= OnHit;
 
-    private void OnHit(PlayerHealth target, int attacker, Vector3 incoming, bool lethal)
+    private void OnHit(PlayerHealth target, int attacker, Vector3 incoming, bool lethal, Vector3 point, float amount)
     {
         if (reticle == null) return;
         if (target == health) reticle.Warn(incoming);
-        else if (PhotonNetwork.LocalPlayer != null && PhotonNetwork.LocalPlayer.ActorNumber == attacker)
+        else if (!PhotonNetwork.InRoom || PhotonNetwork.LocalPlayer?.ActorNumber == attacker)
+        {
             reticle.ConfirmHit(lethal);
+            damageNumbers.Show(target, weapon.CurrentGun, point, amount, lethal);
+        }
     }
 
     private void LateUpdate()
     {
+        // El ultimo impacto puede llegar cuando ya termino la ronda.
+        damageNumbers.Update(view, !Shooter.Flow.ShooterFlowHud.IsLeaveOpen && health != null && !health.IsDead);
         bool show = health != null && !health.IsDead && weapon != null &&
             (avatar == null || !avatar.IsLobbyAvatar) && RoundCombatContext.CanLocalPlay &&
             !Shooter.Flow.ShooterFlowHud.IsLeaveOpen;
@@ -91,7 +91,7 @@ public sealed class PlayerHudView : MonoBehaviour
         float motion = movement == null ? 0 : Mathf.Clamp01(movement.Velocity.magnitude / 9f);
         float kick = Mathf.Clamp01(1 - (Time.time - weapon.LastShotTime) / .18f);
         float gap = (weapon.IsAiming ? 4 : 7 + motion * 5) + kick * 9;
-        reticle.Refresh(view.forward, gap, ShooterCombatLifecycle.InputAvailable, scope != null && scope.IsScoped);
+        reticle.Refresh(view != null ? view.transform.forward : health.transform.forward, gap, ShooterCombatLifecycle.InputAvailable, scope != null && scope.IsScoped);
     }
 
     private void UpdateHealth()
@@ -116,13 +116,14 @@ public sealed class PlayerHudView : MonoBehaviour
     private void UpdateWeapon()
     {
         GunDefinition current = weapon.CurrentGun;
-        if (weaponLabelDirty || current != displayedGun || weapon.IsDual != displayedDual)
+        string weaponName = current != null ? current.DisplayName : "";
+        if (weaponLabelDirty || weaponName != displayedName || weapon.IsDual != displayedDual)
         {
             weaponLabelDirty = false;
-            displayedGun = current;
+            displayedName = weaponName;
             displayedDual = weapon.IsDual;
             gun.text = current == null ? (english ? "UNARMED" : "SIN ARMA") :
-                (displayedDual ? "2x " : "") + current.GunName.ToUpperInvariant();
+                (displayedDual ? "2x " : "") + weaponName.ToUpperInvariant();
         }
 
         int rounds = weapon.MagazineAmmo;
@@ -224,28 +225,11 @@ public sealed class PlayerHudView : MonoBehaviour
         return label;
     }
 
-    private static RectTransform Rect(Transform parent, string name, float x, float y, float w, float h)
-    {
-        var rect = (RectTransform)new GameObject(name, typeof(RectTransform)).transform;
-        rect.SetParent(parent, false);
-        rect.sizeDelta = new Vector2(w, h);
-        rect.anchoredPosition = new Vector2(x, y);
-        return rect;
-    }
-
     private static void Stretch(RectTransform rect)
     {
         rect.anchorMin = Vector2.zero;
         rect.anchorMax = Vector2.one;
         rect.offsetMin = rect.offsetMax = Vector2.zero;
-    }
-
-    private static Image Box(Transform parent, string name, float x, float y, float w, float h, Color tint)
-    {
-        var image = Rect(parent, name, x, y, w, h).gameObject.AddComponent<Image>();
-        image.raycastTarget = false;
-        image.color = tint;
-        return image;
     }
 
     private static Image Bar(Transform parent, string name, Color tint)
@@ -259,20 +243,5 @@ public sealed class PlayerHudView : MonoBehaviour
     {
         Vector2 max = new Vector2(value, 1);
         if (bar.rectTransform.anchorMax != max) bar.rectTransform.anchorMax = max;
-    }
-
-    private static TMP_Text Label(Transform parent, string name, float x, float y, float w, float h,
-        float size, Color tint, TextAlignmentOptions alignment = TextAlignmentOptions.Center)
-    {
-        var label = Rect(parent, name, x, y, w, h).gameObject.AddComponent<TextMeshProUGUI>();
-        label.raycastTarget = false;
-        label.fontStyle = FontStyles.Bold;
-        label.alignment = alignment;
-        label.color = tint;
-        label.fontSize = label.fontSizeMax = size;
-        label.fontSizeMin = size * .6f;
-        label.enableAutoSizing = true;
-        label.textWrappingMode = TextWrappingModes.NoWrap;
-        return label;
     }
 }

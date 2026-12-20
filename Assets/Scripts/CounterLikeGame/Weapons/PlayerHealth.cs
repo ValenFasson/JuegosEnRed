@@ -18,7 +18,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     [SerializeField] private UnityEvent onDied;
 
     // Solo impactos validados por el Master. La direccion apunta hacia el origen.
-    public static event System.Action<PlayerHealth, int, Vector3, bool> HitConfirmed;
+    public static event System.Action<PlayerHealth, int, Vector3, bool, Vector3, float> HitConfirmed;
 
     private float currentHealth;
     private string healthPropertyKey;
@@ -77,7 +77,8 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     }
 
     /// <summary>Called on the Master Client's copy after its hitscan finds this player.</summary>
-    public void ApplyDamageFromMaster(float damage, int attackerActor, int shotSequence, int match = -1, int round = -1, Vector3 incoming = default)
+    public void ApplyDamageFromMaster(float damage, int attackerActor, int shotSequence, int match = -1, int round = -1,
+        Vector3 incoming = default, Vector3 point = default)
     {
         if (match < 0) match = RoundCombatContext.MatchIndex;
         if (round < 0) round = RoundCombatContext.Number;
@@ -89,11 +90,16 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
         if (stats != null)
         {
+            float before = stats.OverhealSecondsRemaining > 0 ? stats.Health : Mathf.Min(stats.Health, stats.MaxHealth);
             if (!stats.TryApplyDamageFromMaster(damage)) return;
+            float applied = Mathf.Max(0f, before - stats.Health);
             if (IsDead && RoundCombatContext.Enabled)
                 RoundCombatContext.ReportElimination(photonView.OwnerActorNr, attackerActor, match, round);
             if (PhotonNetwork.InRoom)
-                photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, stats.Health, attackerActor, shotSequence, match, round, incoming);
+                photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, stats.Health, attackerActor,
+                    shotSequence, match, round, incoming, point, applied);
+            else
+                HitConfirmed?.Invoke(this, attackerActor, incoming, IsDead, point, applied);
             return;
         }
 
@@ -103,15 +109,18 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
         if (!PhotonNetwork.InRoom)
         {
+            float applied = currentHealth - nextHealth;
             SetHealth(nextHealth);
+            HitConfirmed?.Invoke(this, attackerActor, incoming, IsDead, point, applied);
             return;
         }
 
-        PublishHealth(nextHealth, attackerActor, shotSequence, incoming);
+        PublishHealth(nextHealth, attackerActor, shotSequence, incoming, point, currentHealth - nextHealth);
     }
 
     [PunRPC]
-    private void RpcSetHealth(float health, int attackerActor, int shotSequence, int match, int round, Vector3 incoming, PhotonMessageInfo info)
+    private void RpcSetHealth(float health, int attackerActor, int shotSequence, int match, int round, Vector3 incoming,
+        Vector3 point, float applied, PhotonMessageInfo info)
     {
         if (PhotonNetwork.InRoom && (info.Sender == null || !info.Sender.IsMasterClient))
             return;
@@ -119,7 +128,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
         if (match != RoundCombatContext.MatchIndex || round != RoundCombatContext.Number) return;
         if (stats == null) SetHealth(health);
         if (attackerActor > 0)
-            HitConfirmed?.Invoke(this, attackerActor, incoming, health <= 0f);
+            HitConfirmed?.Invoke(this, attackerActor, incoming, health <= 0f, point, applied);
 
         // Este RPC solo se manda cuando alguien recibe daño (attackerActor es -1 al iniciar).
         // Si el que pego soy yo, suena el hitmarker (o el sonido de kill).
@@ -142,7 +151,8 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
         ApplyRoomHealthIfPresent();
     }
 
-    private void PublishHealth(float health, int attackerActor, int shotSequence, Vector3 incoming = default)
+    private void PublishHealth(float health, int attackerActor, int shotSequence, Vector3 incoming = default,
+        Vector3 point = default, float applied = 0f)
     {
         // Update the authoritative copy immediately so multiple hits in one network
         // interval cannot apply damage against stale health. SetHealth is idempotent
@@ -158,7 +168,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
         }
 
         photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, health, attackerActor, shotSequence,
-            RoundCombatContext.MatchIndex, RoundCombatContext.Number, incoming);
+            RoundCombatContext.MatchIndex, RoundCombatContext.Number, incoming, point, applied);
     }
 
     private void ApplyRoomHealthIfPresent()

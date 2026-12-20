@@ -163,7 +163,7 @@ public class Bullet : MonoBehaviour
                 if (headshot)
                     damage *= gun.HeadshotMultiplier;
 
-                target.ApplyDamageFromMaster(damage, shooterActor, shotSequence, match, round, -velocity.normalized);
+                target.ApplyDamageFromMaster(damage, shooterActor, shotSequence, match, round, -velocity.normalized, hit.point);
             }
         }
 

@@ -36,7 +36,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
     public bool IsWeapon => gun != null;
     public int PrefabIndex { get; private set; } = -1;
     public int ReservedPrefabIndex => pendingPrefabIndex >= 0 ? pendingPrefabIndex : PrefabIndex;
-    public string DisplayName => gun != null ? gun.GunName :type == PowerUpType.Healing ? "Heal" : type == PowerUpType.Speed ? "Speed" : "Damage";
+    public string DisplayName => gun != null ? gun.DisplayName :type == PowerUpType.Healing ? "Heal" : type == PowerUpType.Speed ? "Speed" : "Damage";
     public int SpawnPointIndex { get; private set; } = -1;
     public bool IsAvailable => PowerUpSpawner.IsFPSScene(gameObject.scene) && spawningEnabled && NetworkPlayerStats.CurrentTime >= availableAt;
     private string StateKey => $"powerups.pickup.{RoundCombatContext.MatchIndex}.{photonView.ViewID}";
@@ -86,7 +86,7 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
                 modelBody.isKinematic = true;
                 modelBody.useGravity = false;
             }
-            nameTag = WeaponNameTag.Create(transform, gun.GunName);
+            nameTag = WeaponNameTag.Create(transform, gun);
         }
         visuals = GetComponentsInChildren<Renderer>(true);
     }

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Localization;
 
 /// <summary>
 /// Inspector-configurable, shared weapon definition. Do not store per-player ammo here.
@@ -8,6 +9,9 @@ public sealed class GunDefinition : ScriptableObject, IGun
 {
     [Header("Identity")]
     [SerializeField] private string gunName;
+    [SerializeField] private string displayNameKey;
+    private LocalizedString localizedName;
+    private string displayName;
     [SerializeField] private GunType type;
     [SerializeField] private Sprite icon;
 
@@ -65,7 +69,32 @@ public sealed class GunDefinition : ScriptableObject, IGun
     [SerializeField] private GunAudioSet audio;
     [SerializeField] private GunEffectSet effects;
 
+    // Photon y el inventario necesitan el mismo identificador en todos los idiomas.
     public string GunName => gunName;
+
+    // Una sola suscripcion por arma, compartida por el HUD y todos sus pickups.
+    public string DisplayName
+    {
+        get
+        {
+            if (localizedName == null && !string.IsNullOrEmpty(displayNameKey))
+            {
+                localizedName = new LocalizedString("UI", displayNameKey);
+                localizedName.StringChanged += SetDisplayName;
+            }
+            return string.IsNullOrEmpty(displayName) ? gunName : displayName;
+        }
+    }
+
+    private void SetDisplayName(string value) => displayName = value;
+
+    private void OnDisable()
+    {
+        if (localizedName != null) localizedName.StringChanged -= SetDisplayName;
+        localizedName = null;
+        displayName = null;
+    }
+
     public GunType Type => type;
     public Sprite Icon => icon;
 

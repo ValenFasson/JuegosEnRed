@@ -535,6 +535,26 @@ MonoBehaviour:
     m_Localized: Volumen de música
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000015
+    m_Localized: Pistola
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000016
+    m_Localized: Fusil
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000017
+    m_Localized: Subfusil
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000018
+    m_Localized: Escopeta
+    m_Metadata:
+      m_Items: []
+  - m_Id: 356000000000019
+    m_Localized: Francotirador
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:
