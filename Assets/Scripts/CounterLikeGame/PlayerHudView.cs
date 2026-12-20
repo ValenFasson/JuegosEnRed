@@ -30,6 +30,7 @@ public sealed class PlayerHudView : MonoBehaviour
     private int displayedReserve = -1;
     private bool english;
 
+
     public void Bind(GameObject player)
     {
         health = player.GetComponent<PlayerHealth>();
@@ -75,6 +76,9 @@ public sealed class PlayerHudView : MonoBehaviour
             }
         }
         if (!show) return;
+
+        if (!LocalizationSettings.InitializationOperation.IsDone)
+            return;
 
         bool en = LocalizationSettings.InitializationOperation.IsDone &&
             LocalizationSettings.SelectedLocale?.Identifier.Code == "en";
@@ -122,8 +126,10 @@ public sealed class PlayerHudView : MonoBehaviour
             weaponLabelDirty = false;
             displayedName = weaponName;
             displayedDual = weapon.IsDual;
-            gun.text = current == null ? (english ? "UNARMED" : "SIN ARMA") :
-                (displayedDual ? "2x " : "") + weaponName.ToUpperInvariant();
+            gun.text = current == null ?
+    Localize("CombatUnarmed") :
+    (displayedDual ? "2x " : "") +
+    weaponName.ToUpperInvariant();
         }
 
         int rounds = weapon.MagazineAmmo;
@@ -149,13 +155,16 @@ public sealed class PlayerHudView : MonoBehaviour
 
         bool loading = current != null && weapon.IsReloading;
         string message = "";
-        if (loading) message = english ? "RELOADING" : "RECARGANDO";
-        else if (low && spare > 0) message = english ? "[R]  RELOAD" : "[R]  RECARGAR";
-        else if (low && rounds == 0) message = english ? "OUT OF AMMO" : "SIN MUNICIÓN";
+        if (loading)
+            message = Localize("CombatReloading");
+        else if (low && spare > 0)
+            message = Localize("CombatReloadPrompt");
+        else if (low && rounds == 0)
+            message = Localize("CombatOutOfAmmo");
         hint.color = loading ? Mint : tint;
         Message(hint, message);
         Fill(progress, weapon.ReloadProgress);
-        Message(prompt, weapon.GetPickupPrompt(english));
+        Message(prompt, weapon.GetPickupPrompt());
     }
 
     private void UpdateEffects()
@@ -164,11 +173,19 @@ public sealed class PlayerHudView : MonoBehaviour
         nextEffectUpdate = Time.unscaledTime + .2f;
         string text = "";
         if (stats.SpeedSecondsRemaining > 0)
-            text += (english ? "SPEED" : "VELOCIDAD") + $" x{stats.SpeedMultiplier:0.#}  {stats.SpeedSecondsRemaining:0}s   ";
+            text += Localize("PowerUpSpeed").ToUpperInvariant()
+                + $" x{stats.SpeedMultiplier:0.#}  "
+                + $"{stats.SpeedSecondsRemaining:0}s   ";
+
         if (stats.DamageSecondsRemaining > 0)
-            text += (english ? "DAMAGE" : "DAÑO") + $" x{stats.DamageMultiplier:0.#}  {stats.DamageSecondsRemaining:0}s   ";
+            text += Localize("PowerUpDamage").ToUpperInvariant()
+                + $" x{stats.DamageMultiplier:0.#}  "
+                + $"{stats.DamageSecondsRemaining:0}s   ";
+
         if (stats.OverhealHealth > 0)
-            text += (english ? "OVERHEAL" : "VIDA EXTRA") + $" +{stats.OverhealHealth:0}  {stats.OverhealSecondsRemaining:0}s";
+            text += Localize("PowerUpOverheal")
+                + $" +{stats.OverhealHealth:0}  "
+                + $"{stats.OverhealSecondsRemaining:0}s";
         Message(effects, text.Trim());
     }
 
@@ -224,7 +241,11 @@ public sealed class PlayerHudView : MonoBehaviour
         plate.gameObject.SetActive(false);
         return label;
     }
-
+    private static string Localize(string key)
+    {
+        return LocalizationSettings.StringDatabase
+            .GetLocalizedString("UI", key);
+    }
     private static void Stretch(RectTransform rect)
     {
         rect.anchorMin = Vector2.zero;

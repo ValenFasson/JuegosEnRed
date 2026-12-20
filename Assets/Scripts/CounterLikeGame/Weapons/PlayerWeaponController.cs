@@ -2,7 +2,7 @@ using System.Collections;
 using Photon.Pun;
 using UnityEngine;
 using UnityEngine.InputSystem;
-
+using UnityEngine.Localization.Settings;
 /// <summary>
 /// Local input, presentation, and predicted ammo for the player's equipped firearm.
 /// The Master Client remains responsible for validating shots and damage.
@@ -482,19 +482,36 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     // =====================================================================
 
     /// <summary>Texto del cartel de abajo de la mira ("" si no hay nada para agarrar). Lo muestra el PlayerHUD.</summary>
-    public string GetPickupPrompt(bool english)
+    public string GetPickupPrompt()
     {
-        if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable)
-            return "";
+        if (!IsLocalPlayer ||
+            !ShooterCombatLifecycle.InputAvailable)
+            return string.Empty;
+
         if (nearbyPickup != null && (lookedPickup == null ||
-            (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
-            (lookedPickup.transform.position - transform.position).sqrMagnitude))
-            return (english ? "[F] Pick up " : "[F] Recoger ") + nearbyPickup.DisplayName;
+            (nearbyPickup.transform.position -
+            transform.position).sqrMagnitude <=
+            (lookedPickup.transform.position -
+            transform.position).sqrMagnitude))
+        {
+            return LocalizationSettings.StringDatabase
+               .GetLocalizedString(
+    "UI",
+    "PickupPrompt",
+    new object[] { nearbyPickup.DisplayName });
+        }
+
         if (lookedPickup == null)
-            return "";
-        if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
-            return (english ? "[F] Dual " : "[F] Doble ") + lookedPickup.Gun.DisplayName;
-        return (english ? "[F] Pick up " : "[F] Agarrar ") + lookedPickup.Gun.DisplayName;
+            return string.Empty;
+
+        string key = currentGun == lookedPickup.Gun &&
+            currentGun.CanDualWield && !isDual
+            ? "DualPickupPrompt"
+            : "PickupPrompt";
+
+        return LocalizationSettings.StringDatabase
+           .GetLocalizedString(
+    "UI", key, new object[] { lookedPickup.Gun.DisplayName });
     }
 
     // =====================================================================

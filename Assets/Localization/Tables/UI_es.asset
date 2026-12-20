@@ -128,7 +128,9 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 325640726446080
-    m_Localized: "Escrib\xED un mensaje..."
+    m_Localized: 'Chat
+
+'
     m_Metadata:
       m_Items: []
   - m_Id: 325684225572864
@@ -193,7 +195,7 @@ MonoBehaviour:
       m_Items:
       - rid: 5861691774575837368
   - m_Id: 333836643926016
-    m_Localized: Reconnecting
+    m_Localized: Reconectando...
     m_Metadata:
       m_Items: []
   - m_Id: 333874405244928
@@ -359,7 +361,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 351255244505088
-    m_Localized: Preparando el micrófono
+    m_Localized: "Preparando el micr\xF3fono"
     m_Metadata:
       m_Items: []
   - m_Id: 351284235534336
@@ -375,7 +377,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000014
-    m_Localized: Te eliminó {0}
+    m_Localized: "Te elimin\xF3 {0}"
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000012
@@ -488,11 +490,11 @@ MonoBehaviour:
       m_Items:
       - rid: 5861691774575837368
   - m_Id: 356000000000000
-    m_Localized: 'Estado de conexión:'
+    m_Localized: "Estado de conexi\xF3n:"
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000001
-    m_Localized: ¡DESAFÍA A TUS AMIGOS!
+    m_Localized: "\xA1DESAF\xCDA A TUS AMIGOS!"
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000002
@@ -508,7 +510,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000005
-    m_Localized: 'CHAT DE VOZ'
+    m_Localized: CHAT DE VOZ
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000006
@@ -524,15 +526,15 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000009
-    m_Localized: Elegí una skin para continuar
+    m_Localized: "Eleg\xED una skin para continuar"
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000010
-    m_Localized: ¡Empieza la partida!
+    m_Localized: "\xA1Empieza la partida!"
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000011
-    m_Localized: Volumen de música
+    m_Localized: "Volumen de m\xFAsica"
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000015
@@ -567,6 +569,52 @@ MonoBehaviour:
     m_Localized: Siguiente
     m_Metadata:
       m_Items: []
+  - m_Id: 7688796826173440
+    m_Localized: "Curaci\xF3n"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689379985424384
+    m_Localized: Velocidad
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689447907983360
+    m_Localized: "Da\xF1o"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689571690283008
+    m_Localized: '[V] Cambiar avatar'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692864856457216
+    m_Localized: SIN ARMA
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692908963758080
+    m_Localized: RECARGANDO
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692941012434944
+    m_Localized: '[R] RECARGAR'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692977637097472
+    m_Localized: "SIN MUNICI\xD3N"
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693009253761024
+    m_Localized: VIDA EXTRA
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693045916172288
+    m_Localized: '[F] Recoger {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
+  - m_Id: 7693075666370560
+    m_Localized: '[F] Doble {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837368
   references:
     version: 2
     RefIds:
@@ -602,3 +650,5 @@ MonoBehaviour:
         - id: 355313330094080
         - id: 355383282696192
         - id: 355437666041856
+        - id: 7693045916172288
+        - id: 7693075666370560

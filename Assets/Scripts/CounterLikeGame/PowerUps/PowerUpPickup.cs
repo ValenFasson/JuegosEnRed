@@ -4,6 +4,7 @@ using Photon.Realtime;
 using UnityEngine;
 using Shooter.Rounds;
 using Hashtable = ExitGames.Client.Photon.Hashtable;
+using UnityEngine.Localization.Settings;
 
 [DisallowMultipleComponent]
 [RequireComponent(typeof(PhotonView), typeof(SphereCollider))]
@@ -36,11 +37,29 @@ public class PowerUpPickup : MonoBehaviourPunCallbacks, IPunInstantiateMagicCall
     public bool IsWeapon => gun != null;
     public int PrefabIndex { get; private set; } = -1;
     public int ReservedPrefabIndex => pendingPrefabIndex >= 0 ? pendingPrefabIndex : PrefabIndex;
-    public string DisplayName => gun != null ? gun.DisplayName :type == PowerUpType.Healing ? "Heal" : type == PowerUpType.Speed ? "Speed" : "Damage";
     public int SpawnPointIndex { get; private set; } = -1;
     public bool IsAvailable => PowerUpSpawner.IsFPSScene(gameObject.scene) && spawningEnabled && NetworkPlayerStats.CurrentTime >= availableAt;
     private string StateKey => $"powerups.pickup.{RoundCombatContext.MatchIndex}.{photonView.ViewID}";
     private float Amount => type == PowerUpType.Speed ? speedMultiplier : type == PowerUpType.Healing ? healingAmount : damageMultiplier;
+
+    public string DisplayName
+    {
+        get
+        {
+            if (gun != null)
+                return gun.DisplayName;
+
+            string key = type switch
+            {
+                PowerUpType.Healing => "PowerUpHeal",
+                PowerUpType.Speed => "PowerUpSpeed",
+                _ => "PowerUpDamage"
+            };
+
+            return LocalizationSettings.StringDatabase
+                .GetLocalizedString("UI", key);
+        }
+    }
 
     private void Awake()
     {

@@ -539,6 +539,53 @@ MonoBehaviour:
     m_Key: SpectateNext
     m_Metadata:
       m_Items: []
+  - m_Id: 7688796826173440
+    m_Key: 'PowerUpHeal
+
+
+'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689379985424384
+    m_Key: PowerUpSpeed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689447907983360
+    m_Key: PowerUpDamage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689571690283008
+    m_Key: ChangeAvatar
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692864856457216
+    m_Key: CombatUnarmed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692908963758080
+    m_Key: CombatReloading
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692941012434944
+    m_Key: CombatReloadPrompt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692977637097472
+    m_Key: CombatOutOfAmmo
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693009253761024
+    m_Key: PowerUpOverheal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693045916172288
+    m_Key: PickupPrompt
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693075666370560
+    m_Key: DualPickupPrompt
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

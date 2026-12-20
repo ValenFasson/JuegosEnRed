@@ -508,7 +508,7 @@ MonoBehaviour:
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000005
-    m_Localized: 'VOICE CHAT'
+    m_Localized: VOICE CHAT
     m_Metadata:
       m_Items: []
   - m_Id: 356000000000006
@@ -567,6 +567,52 @@ MonoBehaviour:
     m_Localized: Next
     m_Metadata:
       m_Items: []
+  - m_Id: 7688796826173440
+    m_Localized: Heal
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689379985424384
+    m_Localized: Speed
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689447907983360
+    m_Localized: Damage
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7689571690283008
+    m_Localized: '[V] Change avatar'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692864856457216
+    m_Localized: UNARMED
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692908963758080
+    m_Localized: RELOADING
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692941012434944
+    m_Localized: '[R] RELOAD'
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7692977637097472
+    m_Localized: OUT OF AMMO
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693009253761024
+    m_Localized: OVERHEAL
+    m_Metadata:
+      m_Items: []
+  - m_Id: 7693045916172288
+    m_Localized: '[F] Pick up {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
+  - m_Id: 7693075666370560
+    m_Localized: '[F] Dual {0}'
+    m_Metadata:
+      m_Items:
+      - rid: 5861691774575837367
   references:
     version: 2
     RefIds:
@@ -602,3 +648,5 @@ MonoBehaviour:
         - id: 355313330094080
         - id: 355383282696192
         - id: 355437666041856
+        - id: 7693045916172288
+        - id: 7693075666370560
