@@ -26,6 +26,7 @@ public class Bullet : MonoBehaviour
     // saliendo de la punta del arma. visualOffset es la diferencia, y se va achicando hasta juntarse.
     private const float JoinDistance = 8f;
     private Vector3 realPosition;
+    private Vector3 shotOrigin;
     private Vector3 visualOffset;
     private float travelled;
 
@@ -71,7 +72,7 @@ public class Bullet : MonoBehaviour
         match = matchIndex;
         round = roundNumber;
 
-        realPosition = transform.position;
+        shotOrigin = realPosition = transform.position;
         visualOffset = visualStart - realPosition;
         travelled = 0f;
         transform.position = visualStart;
@@ -163,7 +164,7 @@ public class Bullet : MonoBehaviour
                 if (headshot)
                     damage *= gun.HeadshotMultiplier;
 
-                target.ApplyDamageFromMaster(damage, shooterActor, shotSequence, match, round, -velocity.normalized, hit.point);
+                target.ApplyDamageFromMaster(damage, shooterActor, shotSequence, match, round, -velocity.normalized, hit.point, shotOrigin, gun);
             }
         }
 

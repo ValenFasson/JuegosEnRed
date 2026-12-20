@@ -59,6 +59,7 @@ namespace Shooter.UI
 
             nextRefresh = Time.unscaledTime + RefreshInterval;
 
+            status.enabled = rounds.ReplayRemaining <= 0;
             RefreshCountdown();
             RefreshDeathOverlay();
 

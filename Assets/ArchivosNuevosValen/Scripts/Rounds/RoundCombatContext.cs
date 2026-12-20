@@ -1,4 +1,5 @@
 using Photon.Pun;
+using UnityEngine;
 using Shooter.Flow;
 using Hashtable = ExitGames.Client.Photon.Hashtable;
 
@@ -47,7 +48,10 @@ namespace Shooter.Rounds
             return ReportElimination(actor, 0, match, round);
         }
 
-        public static bool ReportElimination(int actor, int killer, int match, int round)
+        internal const string LastKillKey = "sh.lastKill";
+
+        public static bool ReportElimination(int actor, int killer, int match, int round,
+            Vector3 origin = default, Vector3 point = default, string weapon = "", int sequence = 0)
         {
             if (!PhotonNetwork.IsMasterClient || !IsCurrentRound(match, round) || Phase != RoundPhase.Playing)
             {
@@ -71,6 +75,7 @@ namespace Shooter.Rounds
 
             Hashtable values = new Hashtable
             {
+                { LastKillKey, new object[] { match, round, actor, killer, origin, point, weapon, sequence } },
                 { GetDeadKey(actor), new[] { match, round } },
                 { GetKillerKey(actor), new[] { match, round, killer == actor ? 0 : killer } }
             };

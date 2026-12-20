@@ -555,6 +555,10 @@ MonoBehaviour:
     m_Localized: Sniper Rifle
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000020
+    m_Localized: Final kill
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

@@ -82,7 +82,7 @@ namespace Shooter.UI
 
             ShooterSceneFlow flow = ShooterSceneFlow.Active;
 
-            bool visible = PhotonNetwork.InRoom &&
+            bool visible = PhotonNetwork.InRoom && rounds.ReplayRemaining <= 0 &&
                 (flow != null
                     ? flow.Phase == MatchFlowPhase.Results
                     : rounds.Phase == RoundPhase.MatchEnded);

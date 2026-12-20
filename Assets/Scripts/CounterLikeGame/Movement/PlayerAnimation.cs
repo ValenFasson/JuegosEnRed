@@ -89,6 +89,8 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
     private float networkPitch;
 
     // Los lee FirstPersonBody.
+    internal Transform HeldGun => rightGun != null ? rightGun.transform : null;
+    internal GunDefinition HeldDefinition => shownGun;
     public GameObject Skin { get { return skin; } }
     public GameObject SkinPrefab { get { return skinPrefab; } }
 
@@ -154,6 +156,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         if (ragdoll.Active)
         {
             ragdoll.ApplyPose();
+            FinalKillcam.Record(this, cameraPivot, pitch, true);
             return;
         }
 
@@ -166,6 +169,7 @@ public class PlayerAnimation : MonoBehaviourPun, IPunObservable
         }
 
         AimHead();
+        FinalKillcam.Record(this, cameraPivot, pitch, false);
     }
 
     // =====================================================================

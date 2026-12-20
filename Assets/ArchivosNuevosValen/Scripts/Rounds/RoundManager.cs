@@ -15,6 +15,13 @@ namespace Shooter.Rounds
         internal const string RevisionKey = "sh.rev";
         internal const string CombatModeKey = "sh.combat";
 
+        private const string ReplayKey = "sh.finalReplay";
+        private int replayDeadline;
+        internal bool MatchPoint { get; private set; }
+        internal int ReplayVictim { get; private set; }
+        internal float ReplayRemaining => Phase == RoundPhase.MatchEnded && ReplayVictim > 0 && PhotonNetwork.InRoom
+            ? Mathf.Max(0, unchecked(replayDeadline - PhotonNetwork.ServerTimestamp) / 1000f) : 0;
+
         private const string StateKey = "sh.state";
         private const string DeadRoundKey = "sh.deadRound";
         private const string ReadyKey = "sh.ready";
@@ -92,6 +99,7 @@ namespace Shooter.Rounds
             }
 
             Active = this;
+            if (useCombatHealth) gameObject.AddComponent<FinalKillcam>();
         }
 
         private void Start()
@@ -155,7 +163,15 @@ namespace Shooter.Rounds
 
             if (next != null)
             {
-                PublishState(next);
+                // Solo la ultima eliminacion de este tick puede decidir la partida.
+                // F8, desconexiones y victorias sin disparo no generan una repeticion.
+                int victim = 0;
+                if (next.Phase == RoundPhase.MatchEnded && useCombatHealth &&
+                    FinalKillcam.TryReadShot(next.Winner, next.Number, out var shot) &&
+                    Array.IndexOf(dead, shot.Victim) >= 0 && killers.TryGetValue(shot.Victim, out int killer) &&
+                    killer == next.Winner && state.Alive.All(actor => actors.Contains(actor)))
+                    victim = shot.Victim;
+                PublishState(next, victim);
             }
         }
 
@@ -319,7 +335,7 @@ namespace Shooter.Rounds
             };
         }
 
-        private void PublishState(RoundState next)
+        private void PublishState(RoundState next, int victim = 0)
         {
             Hashtable expected = new Hashtable
             {
@@ -331,7 +347,13 @@ namespace Shooter.Rounds
                 return;
             }
 
-            PhotonNetwork.CurrentRoom.SetCustomProperties(Encode(next), expected);
+            Hashtable update = Encode(next);
+            if (next.Phase == RoundPhase.MatchEnded)
+            {
+                int end = unchecked(PhotonNetwork.ServerTimestamp + FinalKillcam.DurationMs);
+                update[ReplayKey] = new[] { victim, end };
+            }
+            PhotonNetwork.CurrentRoom.SetCustomProperties(update, expected);
         }
 
         internal void ReadState()
@@ -387,6 +409,15 @@ namespace Shooter.Rounds
             int previousNumber = RoundNumber;
 
             state = new RoundState(revision, number, (RoundPhase)phase, deadline, winner, actors, scores, alive, participants, new MatchStatistics(names, kills, deaths));
+
+            MatchPoint = Phase == RoundPhase.Playing && scores.Any(score => score == TargetScore - 1);
+            ReplayVictim = 0;
+            if (Phase == RoundPhase.MatchEnded && properties.TryGetValue(ReplayKey, out object replay) &&
+                replay is int[] stamp && stamp.Length == 2)
+            {
+                ReplayVictim = stamp[0];
+                replayDeadline = stamp[1];
+            }
 
             StateChanged?.Invoke();
 
@@ -568,6 +599,8 @@ namespace Shooter.Rounds
         private void ClearState()
         {
             state = null;
+            MatchPoint = false;
+            ReplayVictim = 0;
             localReportedRound = -1;
 
             StateChanged?.Invoke();

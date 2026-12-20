@@ -555,6 +555,10 @@ MonoBehaviour:
     m_Localized: Francotirador
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000020
+    m_Localized: Baja final
+    m_Metadata:
+      m_Items: []
   references:
     version: 2
     RefIds:

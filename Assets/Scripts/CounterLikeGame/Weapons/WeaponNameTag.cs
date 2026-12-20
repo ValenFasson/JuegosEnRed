@@ -62,7 +62,7 @@ public sealed class WeaponNameTag : MonoBehaviour
         RefreshName();
         Camera view = ShooterPlayer.LocalCamera;
         if (view == null) view = Camera.main;
-        canvas.enabled = view != null && view.isActiveAndEnabled;
+        canvas.enabled = !FinalKillcam.Playing && view != null && view.isActiveAndEnabled;
         if (!canvas.enabled) return;
 
         // Stay above the model even when the dropped gun rolls onto its side.

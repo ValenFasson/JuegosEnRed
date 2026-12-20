@@ -69,6 +69,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     public float ReloadProgress => isReloading && currentGun != null
         ? Mathf.Clamp01((Time.time - reloadStarted) / Mathf.Max(.001f, currentGun.ReloadTime)) : 0f;
     public float LastShotTime => lastShotTime;
+    internal Transform WeaponSocket => weaponSocket;
     public Transform RightVisual => rightVisual != null ? rightVisual.transform : null;
     public Transform LeftVisual => leftVisual != null ? leftVisual.transform : null;
     public int MagazineAmmo => magazineAmmo;

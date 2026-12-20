@@ -137,6 +137,8 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
             !RoundCombatContext.Accepts(match, round, shooterActor))
             return;
 
+        FinalKillcam.RecordShot(shooterActor, sequence);
+
         // El que disparo ya creo su bala visual al apretar el click (para no sentir lag).
         if (photonView.IsMine && !PhotonNetwork.IsMasterClient)
             return;
@@ -291,7 +293,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
                 bool headshot = target.IsHeadshot(hit.collider);
                 float damage = gun.BaseDamage * (headshot ? gun.HeadshotMultiplier : 1f) *
                     (stats != null ? stats.DamageMultiplier : 1f);
-                target.ApplyDamageFromMaster(damage, shooterActor, sequence, incoming: -direction, point: hit.point);
+                target.ApplyDamageFromMaster(damage, shooterActor, sequence, incoming: -direction, point: hit.point, origin: origin, gun: gun);
             }
 
             GameObject impact = gun.Effects.Impact;

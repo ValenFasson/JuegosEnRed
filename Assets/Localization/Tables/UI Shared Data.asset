@@ -527,6 +527,10 @@ MonoBehaviour:
     m_Key: WeaponSniper
     m_Metadata:
       m_Items: []
+  - m_Id: 356000000000020
+    m_Key: FinalKill
+    m_Metadata:
+      m_Items: []
   m_Metadata:
     m_Items: []
   m_KeyGenerator:

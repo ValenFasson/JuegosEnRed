@@ -78,7 +78,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
     /// <summary>Called on the Master Client's copy after its hitscan finds this player.</summary>
     public void ApplyDamageFromMaster(float damage, int attackerActor, int shotSequence, int match = -1, int round = -1,
-        Vector3 incoming = default, Vector3 point = default)
+        Vector3 incoming = default, Vector3 point = default, Vector3 origin = default, GunDefinition gun = null)
     {
         if (match < 0) match = RoundCombatContext.MatchIndex;
         if (round < 0) round = RoundCombatContext.Number;
@@ -94,7 +94,8 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
             if (!stats.TryApplyDamageFromMaster(damage)) return;
             float applied = Mathf.Max(0f, before - stats.Health);
             if (IsDead && RoundCombatContext.Enabled)
-                RoundCombatContext.ReportElimination(photonView.OwnerActorNr, attackerActor, match, round);
+                RoundCombatContext.ReportElimination(photonView.OwnerActorNr, attackerActor, match, round,
+                    origin, point, gun != null ? gun.GunName : "", shotSequence);
             if (PhotonNetwork.InRoom)
                 photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, stats.Health, attackerActor,
                     shotSequence, match, round, incoming, point, applied);

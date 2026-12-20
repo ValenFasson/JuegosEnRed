@@ -1133,6 +1133,7 @@ namespace Shooter.Flow
 
             if (rounds != null && rounds.Phase == RoundPhase.MatchEnded)
             {
+                if (rounds.ReplayRemaining > 0) return;
                 Commit(state, MatchFlowPhase.Results, state.MatchIndex, state.Scene, Deadline(resultsSeconds));
 
                 return;
