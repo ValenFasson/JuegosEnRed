@@ -10,6 +10,8 @@ public sealed class WeaponNameTag : MonoBehaviour
     private Canvas canvas;
     private BoxCollider droppedWeapon;
 
+    internal void BindDroppedWeapon(BoxCollider box) => droppedWeapon = box;
+
     public static WeaponNameTag Create(Transform owner, string gunName, BoxCollider dropped = null)
     {
         var root = new GameObject("Weapon Name", typeof(RectTransform), typeof(Canvas), typeof(Image));

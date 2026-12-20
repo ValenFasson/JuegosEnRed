@@ -45,9 +45,16 @@ public class PlayerInventory : MonoBehaviourPunCallbacks
     public void RequestDrop(Vector3 position, Vector3 direction)
     {
         if (PhotonNetwork.InRoom && !photonView.IsMine) return;
-        if (!PhotonNetwork.InRoom) ServerDropOne(position, direction);
-        else photonView.RPC(nameof(RpcRequestDrop), RpcTarget.MasterClient, position, direction,
+        if (IsAuthority)
+        {
+            ServerDropOne(position, direction);
+            return;
+        }
+        if (weapon.CurrentGun == null || weapon.IsReleasing) return;
+        weapon.BeginRelease();
+        photonView.RPC(nameof(RpcRequestDrop), RpcTarget.MasterClient, position, direction,
             RoundCombatContext.MatchIndex, RoundCombatContext.Number, revision);
+        PhotonNetwork.SendAllOutgoingCommands();
     }
 
     [PunRPC]
@@ -123,6 +130,7 @@ public class PlayerInventory : MonoBehaviourPunCallbacks
         int droppedReserve = dual ? reserve / 2 : reserve;
         if (!Commit(dual ? current : null, false, magazine - droppedMagazine, reserve - droppedReserve)) return;
         ThrowGun(current, droppedMagazine, droppedReserve, position, direction.normalized);
+        if (PhotonNetwork.InRoom) PhotonNetwork.SendAllOutgoingCommands();
     }
 
     private void ThrowGun(GunDefinition gun, int magazine, int reserve, Vector3 position, Vector3 direction)
@@ -131,9 +139,46 @@ public class PlayerInventory : MonoBehaviourPunCallbacks
             direction.normalized * throwSpeed + Vector3.up * 2f);
     }
 
+    public void DropOnDeath()
+    {
+        if (!PhotonNetwork.IsMasterClient || !RoundCombatContext.Enabled ||
+            RoundCombatContext.Phase != RoundPhase.Playing || !HasRoundState ||
+            weapon.CurrentGun == null) return;
+
+        GunDefinition gun = weapon.CurrentGun;
+        bool dual = weapon.IsDual;
+        authority.GetAmmo(gun, out int magazine, out int reserve);
+        // Vaciar primero evita que otro aviso de muerte vuelva a soltar el equipo.
+        if (!Commit(null, false, 0, 0)) return;
+
+        Vector3 position = transform.position + Vector3.up * (1.5f * transform.lossyScale.y);
+        Vector3 side = transform.right * 0.35f;
+        if (dual)
+        {
+            int leftMagazine = magazine / 2;
+            int leftReserve = reserve / 2;
+            WeaponPickup.Spawn(gun, leftMagazine, leftReserve, position - side, -transform.right);
+            magazine -= leftMagazine;
+            reserve -= leftReserve;
+            position += side;
+        }
+        WeaponPickup.Spawn(gun, magazine, reserve, position, dual ? transform.right : Vector3.zero);
+    }
+
     public bool ResetForRound()
     {
         if (!IsAuthority || weapon == null || authority == null) return false;
+        if (HasRoundState) return true;
+
+        // Sólo se hereda equipo de la ronda inmediatamente anterior de esta partida.
+        if (PhotonNetwork.InRoom && stateMatch == RoundCombatContext.MatchIndex &&
+            stateRound == RoundCombatContext.Number - 1 && weapon.CurrentGun != null &&
+            !RoundCombatContext.IsEliminated(photonView.OwnerActorNr, stateMatch, stateRound))
+        {
+            authority.GetPreviousRoundAmmo(weapon.CurrentGun, out int magazine, out int reserve);
+            return Commit(weapon.CurrentGun, weapon.IsDual, magazine, reserve);
+        }
+
         GunDefinition gun = weapon.StartingGun;
         return Commit(gun, false, gun != null ? gun.MagazineSize : 0, gun != null ? gun.MaxReserveAmmo : 0);
     }
@@ -177,7 +222,10 @@ public class PlayerInventory : MonoBehaviourPunCallbacks
         revision = incoming;
         stateMatch = RoundCombatContext.MatchIndex;
         stateRound = RoundCombatContext.Number;
-        weapon.SetWeapon(gun, dual);
+        if (gun != null && weapon.CurrentGun == gun && weapon.IsDual == dual)
+            weapon.ResetLocalRequests();
+        else
+            weapon.SetWeapon(gun, dual);
         if (gun != null) weapon.ApplyAuthoritativeAmmo(0, magazine, reserve, name);
     }
 

@@ -56,7 +56,18 @@ public class PowerUpSpawner : MonoBehaviourPunCallbacks
                 if (pickup != null) pickup.SetSpawningEnabled(spawningEnabled);
     }
 
-    private void Start() => ReadActivity();
+    private System.Collections.IEnumerator Start()
+    {
+        ReadActivity();
+        // Preparar los modelos en distintos frames durante la carga, en cada cliente.
+        if (prefabs == null) yield break;
+        foreach (PowerUpPickup prefab in prefabs)
+        {
+            if (prefab == null || !prefab.IsWeapon) continue;
+            WeaponPickup.Prewarm(prefab.Gun);
+            yield return null;
+        }
+    }
 
     public override void OnRoomPropertiesUpdate(ExitGames.Client.Photon.Hashtable changed)
     {

@@ -458,7 +458,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         if (!PhotonNetwork.InRoom || !PhotonNetwork.IsMasterClient || PhotonNetwork.CurrentRoom == null)
             return;
 
-        string prefix = GetStatePropertyPrefix(gunName);
+        string prefix = GetStatePropertyPrefix(gunName, RoundCombatContext.Number);
         RoundCombatContext.WriteState(new Hashtable
         {
             { prefix + "mag", state.Magazine },
@@ -470,7 +470,7 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
 
     private void RestoreState(string gunName, WeaponState state)
     {
-        string prefix = GetStatePropertyPrefix(gunName);
+        string prefix = GetStatePropertyPrefix(gunName, RoundCombatContext.Number);
         Hashtable properties = PhotonNetwork.CurrentRoom.CustomProperties;
 
         // El maximo es el doble por si tiene doble pistola.
@@ -489,11 +489,23 @@ public sealed class GunCombatAuthority : MonoBehaviourPunCallbacks
         }
     }
 
-    private string GetStatePropertyPrefix(string gunName)
+    // El inventario guarda la munición al equipar. Los disparos y recargas se
+    // publican por separado, incluso si cambia el Master entre rondas.
+    public void GetPreviousRoundAmmo(GunDefinition gun, out int magazine, out int reserve)
+    {
+        string prefix = GetStatePropertyPrefix(gun.GunName, RoundCombatContext.Number - 1);
+        Hashtable properties = PhotonNetwork.CurrentRoom.CustomProperties;
+        magazine = properties.TryGetValue(prefix + "mag", out object m) && m is int mag
+            ? Mathf.Clamp(mag, 0, weaponController.MagazineSize) : weaponController.MagazineAmmo;
+        reserve = properties.TryGetValue(prefix + "reserve", out object r) && r is int ammo
+            ? Mathf.Clamp(ammo, 0, weaponController.MaxReserveAmmo) : weaponController.ReserveAmmo;
+    }
+
+    private string GetStatePropertyPrefix(string gunName, int round)
     {
         int actorNumber = photonView.Owner != null ? photonView.Owner.ActorNumber : 0;
         string safeGunName = gunName.Replace(" ", "_");
-        return $"weapon.{RoundCombatContext.MatchIndex}.{RoundCombatContext.Number}.{actorNumber}.{safeGunName}.";
+        return $"weapon.{RoundCombatContext.MatchIndex}.{round}.{actorNumber}.{safeGunName}.";
     }
 
     public void ResetForRound()

@@ -54,6 +54,11 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private WeaponPickup lookedPickup;
     private PowerUpPickup nearbyPickup;
     private NetworkPlayerStats stats;
+    private Transform releasing;
+    private Vector3 releasePosition;
+    private Quaternion releaseRotation;
+    private float releaseStart;
+    public bool IsReleasing => releasing != null;
 
     public GunDefinition CurrentGun => currentGun;
     public GunDefinition StartingGun => startingGun;
@@ -98,8 +103,42 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         }
     }
 
+    // Sólo anticipamos el gesto de soltar. El Master sigue validando el
+    // inventario y es el único que genera un arma recogible.
+    public void BeginRelease()
+    {
+        releasing = isDual ? LeftVisual : RightVisual;
+        if (releasing == null) return;
+        releaseStart = Time.unscaledTime;
+        releasePosition = releasing.localPosition;
+        releaseRotation = releasing.localRotation;
+        isAiming = false;
+    }
+
+    private void EndRelease()
+    {
+        if (releasing == null) return;
+        releasing.SetLocalPositionAndRotation(releasePosition, releaseRotation);
+        releasing = null;
+    }
+
     private void Update()
     {
+        if (IsReleasing)
+        {
+            float elapsed = Time.unscaledTime - releaseStart;
+            if (elapsed < 0.65f && ShooterCombatLifecycle.InputAvailable && (playerHealth == null || !playerHealth.IsDead))
+            {
+                float t = 1f - Mathf.Exp(-18f * (elapsed + Time.unscaledDeltaTime));
+                releasing.SetLocalPositionAndRotation(
+                    releasePosition + new Vector3(0f, 0.12f, 0.5f) * t,
+                    releaseRotation * Quaternion.Euler(-12f * t, 0f, 55f * t));
+                return;
+            }
+            // Solicitud rechazada o cambio de fase sin confirmación.
+            EndRelease();
+        }
+
         if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable || (playerHealth != null && playerHealth.IsDead))
         {
             isAiming = false;
@@ -117,7 +156,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         if (keyboard != null && keyboard.fKey.wasPressedThisFrame)
             Interact();
 
-        if (currentGun == null)
+        if (currentGun == null || IsReleasing)
         {
             isAiming = false;
             return;
@@ -465,6 +504,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
     public void ResetLocalRequests()
     {
+        EndRelease();
         requestSequence = 0;
         nextLocalShotTime = 0f;
         isReloading = false;

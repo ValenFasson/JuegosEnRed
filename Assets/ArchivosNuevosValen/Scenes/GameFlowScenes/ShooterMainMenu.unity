@@ -2357,7 +2357,7 @@ MonoBehaviour:
   - FPS2
   - FPS3
   roomName: Shootergame
-  gameVersion: shooter-flow-pickups-1
+  gameVersion: shooter-flow-pickups-2
   maxPlayers: 8
   nickname: 
   useCombatHealth: 1

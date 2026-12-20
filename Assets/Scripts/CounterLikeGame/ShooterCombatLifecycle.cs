@@ -28,6 +28,10 @@ public sealed class ShooterCombatLifecycle : MonoBehaviourPun
         weapon = GetComponent<PlayerWeaponController>();
     }
 
+    private void OnEnable() => stats.Died += inventory.DropOnDeath;
+
+    private void OnDisable() => stats.Died -= inventory.DropOnDeath;
+
     private void Update()
     {
         if (!PhotonNetwork.InRoom || !RoundCombatContext.Enabled ||

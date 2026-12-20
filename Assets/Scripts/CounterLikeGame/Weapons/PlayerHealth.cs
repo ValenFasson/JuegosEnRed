@@ -194,7 +194,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
         // asi que no hace falta desactivarlo aca.
 
         Rigidbody body = GetComponent<Rigidbody>();
-        if (body != null)
+        if (body != null && !body.isKinematic)
         {
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
