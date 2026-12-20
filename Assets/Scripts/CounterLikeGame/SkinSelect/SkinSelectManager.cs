@@ -5,16 +5,16 @@ using Photon.Realtime;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Settings;
+using UnityEngine.Localization.Components;
 
 /// <summary>
 /// Pantalla de seleccion de skin, antes de la partida.
 ///
-/// - Se conecta a Photon y entra a la sala (la misma que usa CounterLikeTestBootstrap).
-/// - Las flechas cambian la skin. "Listo" la confirma y "Cancelar" deja elegir de nuevo.
-/// - La skin y si esta listo se guardan en las Custom Properties de cada jugador: Photon se
-///   las manda solo a los demas, asi que no hay RPCs.
-/// - Cuando estan todos listos, el Master Client carga la partida y los demas lo siguen
-///   (AutomaticallySyncScene).
+/// - En el flujo Shooter, permite elegir una skin antes de conectar y entrar al lobby.
+/// - Sin ShooterSceneFlow activo, conserva el modo de prueba independiente con Photon.
+/// - Las flechas cambian la skin; PlayerSkin conserva la seleccion para el prefab de jugador.
 /// </summary>
 public class SkinSelectManager : MonoBehaviourPunCallbacks
 {
@@ -53,6 +53,8 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
     private int skinIndex;
     private bool isReady;
     private Coroutine startRoutine;
+    private Shooter.Flow.ShooterSceneFlow SceneFlow => Shooter.Flow.ShooterSceneFlow.Active;
+    private bool IsShooterFlow => SceneFlow != null;
 
     private void Start()
     {
@@ -65,10 +67,59 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
         readyButton.onClick.AddListener(Ready);
         cancelButton.onClick.AddListener(CancelReady);
 
+        BindLocalizedText(cancelButton.GetComponentInChildren<TMP_Text>(true), "Cancel");
+
         ShowSkin();
         UpdateButtons();
+
+        if (IsShooterFlow)
+        {
+            RefreshLocalizedText();
+            for (int i = 0; i < otherDisplays.Length; i++)
+                otherDisplays[i].Show(null);
+            return;
+        }
+
         UpdatePlayers();
         Connect();
+    }
+
+    private void Update()
+    {
+        if (IsShooterFlow)
+            statusText.text = Localize("ChooseSkinToContinue");
+    }
+
+    private void OnEnable() { LocalizationSettings.SelectedLocaleChanged += OnLocaleChanged; }
+    private void OnDisable() { LocalizationSettings.SelectedLocaleChanged -= OnLocaleChanged; }
+    private void OnLocaleChanged(Locale locale) { RefreshLocalizedText(); }
+
+    private void RefreshLocalizedText()
+    {
+        if (IsShooterFlow)
+        {
+            if (statusText != null) statusText.text = Localize("ChooseSkinToContinue");
+            if (playersReadyText != null) playersReadyText.text = Localize("ChooseSkinToContinue");
+        }
+        else
+        {
+            UpdateButtons();
+            if (PhotonNetwork.InRoom) UpdatePlayers();
+        }
+    }
+
+    private static string Localize(string key, params object[] arguments)
+    {
+        return LocalizationSettings.StringDatabase.GetLocalizedString("UI", key, arguments);
+    }
+
+    private static void BindLocalizedText(TMP_Text target, string key)
+    {
+        if (target == null) return;
+        LocalizeStringEvent localized = target.GetComponent<LocalizeStringEvent>();
+        if (localized == null) localized = target.gameObject.AddComponent<LocalizeStringEvent>();
+        localized.OnUpdateString.AddListener(value => target.text = value);
+        localized.StringReference = new LocalizedString("UI", key);
     }
 
     // =====================================================================
@@ -111,11 +162,33 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
 
     private void Ready()
     {
+        if (IsShooterFlow)
+        {
+            PlayerSkin.Choose(skinIndex);
+            isReady = true;
+            UpdateButtons();
+
+            if (!SceneFlow.ContinueFromSkinSelection())
+            {
+                isReady = false;
+                UpdateButtons();
+                statusText.text = SceneFlow.Status;
+            }
+
+            return;
+        }
+
         SetReady(true);
     }
 
     private void CancelReady()
     {
+        if (IsShooterFlow)
+        {
+            SceneFlow.CancelSkinSelection();
+            return;
+        }
+
         SetReady(false);
     }
 
@@ -137,8 +210,11 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
     {
         previousButton.interactable = !isReady;
         nextButton.interactable = !isReady;
-        readyButton.interactable = !isReady && PhotonNetwork.InRoom;
-        cancelButton.gameObject.SetActive(isReady);
+        readyButton.interactable = !isReady && (IsShooterFlow || PhotonNetwork.InRoom);
+        cancelButton.gameObject.SetActive(IsShooterFlow || isReady);
+
+        if (readyText != null)
+            readyText.text = Localize(IsShooterFlow ? "Continue" : "Ready");
 
         skinNameText.color = isReady ? selectedColor : normalColor;
         skinNameText.fontStyle = isReady ? FontStyles.Underline : FontStyles.Normal;
@@ -153,7 +229,7 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
     private void UpdatePlayers()
     {
         int readyCount = CountReady();
-        playersReadyText.text = "Jugadores listos " + readyCount + "/" + partySize;
+        playersReadyText.text = Localize("PlayersReadyCount", readyCount, partySize);
 
         int place = 0;
         if (PhotonNetwork.InRoom)
@@ -211,7 +287,7 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
         bool everyoneReady = PhotonNetwork.InRoom && readyCount >= partySize;
 
         if (everyoneReady)
-            statusText.text = "¡Empieza la partida!";
+            statusText.text = Localize("MatchStarting");
         else if (PhotonNetwork.InRoom)
             statusText.text = "";
 
@@ -252,7 +328,7 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
             return;
         }
 
-        statusText.text = "Conectando...";
+        statusText.text = Localize("Connecting");
         PhotonNetwork.NickName = "Counter-" + Random.Range(1000, 9999);
         PhotonNetwork.ConnectUsingSettings();
     }
@@ -264,17 +340,23 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
         options.IsVisible = false;
         options.CleanupCacheOnLeave = true;
 
-        statusText.text = "Entrando a la sala...";
+        statusText.text = Localize("JoiningRoom", roomName);
         PhotonNetwork.JoinOrCreateRoom(roomName, options, TypedLobby.Default);
     }
 
     public override void OnConnectedToMaster()
     {
+        if (IsShooterFlow)
+            return;
+
         JoinRoom();
     }
 
     public override void OnJoinedRoom()
     {
+        if (IsShooterFlow)
+            return;
+
         // Las propiedades quedan de la partida anterior: arrancamos sin estar listos.
         SetReady(false);
         PlayerSkin.Choose(skinIndex);
@@ -283,34 +365,52 @@ public class SkinSelectManager : MonoBehaviourPunCallbacks
 
     public override void OnPlayerEnteredRoom(Player newPlayer)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnPlayerLeftRoom(Player otherPlayer)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnPlayerPropertiesUpdate(Player targetPlayer, Hashtable changedProperties)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnMasterClientSwitched(Player newMasterClient)
     {
+        if (IsShooterFlow)
+            return;
+
         UpdatePlayers();
     }
 
     public override void OnJoinRoomFailed(short returnCode, string message)
     {
-        statusText.text = "No se pudo entrar: la sala esta llena o la partida ya empezo.";
+        if (IsShooterFlow)
+            return;
+
+        statusText.text = Localize("JoinFailed", message);
     }
 
     public override void OnDisconnected(DisconnectCause cause)
     {
+        if (IsShooterFlow)
+            return;
+
         isReady = false;
         UpdateButtons();
         UpdatePlayers();
-        statusText.text = "Desconectado: " + cause;
+        statusText.text = Localize("Disconnected", cause.ToString());
     }
 }

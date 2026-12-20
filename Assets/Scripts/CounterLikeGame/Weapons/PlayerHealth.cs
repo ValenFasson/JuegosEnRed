@@ -3,6 +3,7 @@ using Photon.Pun;
 using Photon.Realtime;
 using UnityEngine;
 using UnityEngine.Events;
+using Shooter.Rounds;
 
 /// <summary>
 /// Mirrored health state. The Master Client calculates damage and publishes the
@@ -16,20 +17,47 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     [SerializeField] private UnityEvent<float> onHealthChanged;
     [SerializeField] private UnityEvent onDied;
 
+    // Solo impactos validados por el Master. La direccion apunta hacia el origen.
+    public static event System.Action<PlayerHealth, int, Vector3, bool, Vector3, float> HitConfirmed;
+
     private float currentHealth;
     private string healthPropertyKey;
+    private NetworkPlayerStats stats;
 
-    public float CurrentHealth => currentHealth;
-    public float MaximumHealth => maximumHealth;
-    public bool IsDead => currentHealth <= 0f;
+    public float CurrentHealth => stats != null ? stats.Health : currentHealth;
+    public float MaximumHealth => stats != null ? stats.MaxHealth : maximumHealth;
+    public bool IsDead => CurrentHealth <= 0f;
 
     private void Awake()
     {
         currentHealth = maximumHealth;
+        stats = GetComponent<NetworkPlayerStats>();
+    }
+
+    public override void OnEnable()
+    {
+        base.OnEnable();
+        if (stats != null) stats.StateChanged += ApplyStats;
+    }
+
+    public override void OnDisable()
+    {
+        if (stats != null) stats.StateChanged -= ApplyStats;
+        base.OnDisable();
+    }
+
+    private void ApplyStats()
+    {
+        SetHealth(stats.Health);
     }
 
     private void Start()
     {
+        if (stats != null)
+        {
+            ApplyStats();
+            return;
+        }
         if (!PhotonNetwork.InRoom)
             return;
 
@@ -49,10 +77,32 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     }
 
     /// <summary>Called on the Master Client's copy after its hitscan finds this player.</summary>
-    public void ApplyDamageFromMaster(float damage, int attackerActor, int shotSequence)
+    public void ApplyDamageFromMaster(float damage, int attackerActor, int shotSequence, int match = -1, int round = -1,
+        Vector3 incoming = default, Vector3 point = default, Vector3 origin = default, GunDefinition gun = null)
     {
-        if (damage <= 0f || IsDead || (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient))
+        if (match < 0) match = RoundCombatContext.MatchIndex;
+        if (round < 0) round = RoundCombatContext.Number;
+        if (float.IsNaN(damage) || float.IsInfinity(damage) || damage <= 0f || IsDead ||
+            (PhotonNetwork.InRoom && !PhotonNetwork.IsMasterClient) ||
+            !RoundCombatContext.Accepts(match, round, photonView.OwnerActorNr) ||
+            (attackerActor > 0 && !RoundCombatContext.Accepts(match, round, attackerActor)))
             return;
+
+        if (stats != null)
+        {
+            float before = stats.OverhealSecondsRemaining > 0 ? stats.Health : Mathf.Min(stats.Health, stats.MaxHealth);
+            if (!stats.TryApplyDamageFromMaster(damage)) return;
+            float applied = Mathf.Max(0f, before - stats.Health);
+            if (IsDead && RoundCombatContext.Enabled)
+                RoundCombatContext.ReportElimination(photonView.OwnerActorNr, attackerActor, match, round,
+                    origin, point, gun != null ? gun.GunName : "", shotSequence);
+            if (PhotonNetwork.InRoom)
+                photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, stats.Health, attackerActor,
+                    shotSequence, match, round, incoming, point, applied);
+            else
+                HitConfirmed?.Invoke(this, attackerActor, incoming, IsDead, point, applied);
+            return;
+        }
 
         float nextHealth = Mathf.Max(0f, currentHealth - damage);
         if (Mathf.Approximately(nextHealth, currentHealth))
@@ -60,20 +110,26 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
         if (!PhotonNetwork.InRoom)
         {
+            float applied = currentHealth - nextHealth;
             SetHealth(nextHealth);
+            HitConfirmed?.Invoke(this, attackerActor, incoming, IsDead, point, applied);
             return;
         }
 
-        PublishHealth(nextHealth, attackerActor, shotSequence);
+        PublishHealth(nextHealth, attackerActor, shotSequence, incoming, point, currentHealth - nextHealth);
     }
 
     [PunRPC]
-    private void RpcSetHealth(float health, int attackerActor, int shotSequence, PhotonMessageInfo info)
+    private void RpcSetHealth(float health, int attackerActor, int shotSequence, int match, int round, Vector3 incoming,
+        Vector3 point, float applied, PhotonMessageInfo info)
     {
         if (PhotonNetwork.InRoom && (info.Sender == null || !info.Sender.IsMasterClient))
             return;
 
-        SetHealth(health);
+        if (match != RoundCombatContext.MatchIndex || round != RoundCombatContext.Number) return;
+        if (stats == null) SetHealth(health);
+        if (attackerActor > 0)
+            HitConfirmed?.Invoke(this, attackerActor, incoming, health <= 0f, point, applied);
 
         // Este RPC solo se manda cuando alguien recibe daño (attackerActor es -1 al iniciar).
         // Si el que pego soy yo, suena el hitmarker (o el sonido de kill).
@@ -83,6 +139,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
     public override void OnRoomPropertiesUpdate(Hashtable changedProperties)
     {
+        if (stats != null) return;
         if (string.IsNullOrEmpty(healthPropertyKey) || !changedProperties.ContainsKey(healthPropertyKey))
             return;
 
@@ -95,7 +152,8 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
         ApplyRoomHealthIfPresent();
     }
 
-    private void PublishHealth(float health, int attackerActor, int shotSequence)
+    private void PublishHealth(float health, int attackerActor, int shotSequence, Vector3 incoming = default,
+        Vector3 point = default, float applied = 0f)
     {
         // Update the authoritative copy immediately so multiple hits in one network
         // interval cannot apply damage against stale health. SetHealth is idempotent
@@ -110,7 +168,8 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
             });
         }
 
-        photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, health, attackerActor, shotSequence);
+        photonView.RPC(nameof(RpcSetHealth), RpcTarget.AllViaServer, health, attackerActor, shotSequence,
+            RoundCombatContext.MatchIndex, RoundCombatContext.Number, incoming, point, applied);
     }
 
     private void ApplyRoomHealthIfPresent()
@@ -131,7 +190,7 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
     private void SetHealth(float health)
     {
         float oldHealth = currentHealth;
-        float newHealth = Mathf.Clamp(health, 0f, maximumHealth);
+        float newHealth = stats != null ? Mathf.Max(0f, health) : Mathf.Clamp(health, 0f, maximumHealth);
         if (Mathf.Approximately(oldHealth, newHealth))
             return;
 
@@ -147,15 +206,11 @@ public sealed class PlayerHealth : MonoBehaviourPunCallbacks
 
     private void HandleDeath()
     {
-        PlayerWeaponController weapon = GetComponent<PlayerWeaponController>();
-        if (weapon != null)
-            weapon.enabled = false;
-
         // El movimiento (PlayerMovement) se frena solo cuando IsDead es true,
         // asi que no hace falta desactivarlo aca.
 
         Rigidbody body = GetComponent<Rigidbody>();
-        if (body != null)
+        if (body != null && !body.isKinematic)
         {
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;

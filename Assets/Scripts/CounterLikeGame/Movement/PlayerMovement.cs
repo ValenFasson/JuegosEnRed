@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// Movimiento en primera persona rapido y liviano:
 /// caminar, esprintar (Shift), saltar (con bunny hop que NO acumula velocidad), agacharse,
-/// deslizarse (slide), salto en pared (wall jump) y correr por la pared (wall run).
+/// deslizarse (slide) y salto en pared (wall jump: tocas una pared en el aire y podes volver a saltar).
 ///
 /// Usa un CharacterController en vez de un Rigidbody: todo se calcula a mano en Update,
 /// asi la camara se mueve igual de suave que los FPS de la pantalla.
@@ -60,10 +60,9 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     [SerializeField] private float jumpBufferTime = 0.15f;
 
     [Header("Bunny hop (no acumulativo)")]
-    [Tooltip("Velocidad que suma cada salto desde el piso.")]
-    [SerializeField] private float bhopBoost = 1f;
-    [Tooltip("El bunny hop nunca pasa esta velocidad, por mas saltos que encadenes.")]
-    [SerializeField] private float maxBhopSpeed = 10f;
+    [Tooltip("Cuanto multiplica la velocidad el salto (1.3 = +30%). Encadenar saltos no suma mas: " +
+             "el tope es la velocidad de caminar/correr por este mismo multiplicador.")]
+    [SerializeField] private float bhopSpeedMultiplier = 1.3f;
 
     [Header("Agacharse")]
     [SerializeField] private float standHeight = 2f;
@@ -83,22 +82,17 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     [SerializeField] private LayerMask wallMask = ~0;
     [Tooltip("Distancia extra (ademas del radio) para detectar una pared.")]
     [SerializeField] private float wallCheckDistance = 0.5f;
-    [SerializeField] private float wallJumpUpSpeed = 7.5f;
+    [Tooltip("Cuanto te empuja para afuera de la pared el wall jump.")]
     [SerializeField] private float wallJumpPushSpeed = 6f;
     [Tooltip("Saltos en pared permitidos antes de volver a tocar el piso.")]
     [SerializeField] private int maxWallJumps = 2;
 
-    [Header("Wall run")]
-    [SerializeField] private float wallRunMinSpeed = 4.5f;
-    [SerializeField] private float wallRunMaxTime = 1.2f;
-    [Tooltip("Gravedad mientras corres por la pared (mucho menor que la normal).")]
-    [SerializeField] private float wallRunGravity = 5f;
-    [Tooltip("Altura minima sobre el piso para empezar un wall run.")]
-    [SerializeField] private float wallRunMinHeight = 1f;
-
     // ---------- Componentes ----------
     private CharacterController controller;
     private PlayerHealth health;
+    private NetworkPlayerStats stats;
+    private Shooter.Players.ShooterPlayer avatar;
+    private Collider[] ownColliders;
     private PlayerWeaponController weapon;
 
     // ---------- Input ----------
@@ -108,6 +102,8 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private float leanInput;
     private bool jumpPressedThisFrame;
     private float jumpBufferTimer;
+    // Ultimo "apreton" de la barra (no cuenta mantenerla). Lo usa el wall jump.
+    private float jumpPressTimer;
 
     // ---------- Estado ----------
     private Vector3 velocity;
@@ -116,10 +112,6 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private float coyoteTimer;
     private bool isSliding;
     private float slideCooldownTimer;
-    private bool isWallRunning;
-    private Vector3 wallRunNormal;
-    private float wallRunTimer;
-    private float wallRunLockTimer;
     private int wallJumpsLeft;
 
     // Contadores de saltos: cada vez que cambian, PlayerSounds sabe que tiene que sonar
@@ -136,49 +128,61 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private float leanAmount;
     private float networkLeanAmount;
 
-    // De que lado esta la pared del wall run (llega por red, para la animacion).
-    private float networkWallRunSide;
-
     // ---------- Datos publicos (los leen CameraEffects y WeaponSway) ----------
     public Vector3 Velocity { get { return velocity; } }
     public Vector2 MoveInput { get { return moveInput; } }
     public bool IsGrounded { get { return isGrounded; } }
     public bool IsSliding { get { return isSliding; } }
-    public bool IsWallRunning { get { return isWallRunning; } }
+    /// <summary>El wall run se saco (ahora hay wall jump). Queda en false para CameraEffects/animacion/sonidos.</summary>
+    public bool IsWallRunning { get { return false; } }
     public float CrouchAmount { get { return crouchAmount; } }
-    public float SprintSpeed { get { return sprintSpeed; } }
+    public float WalkSpeed { get { return walkSpeed * (stats != null ? stats.SpeedMultiplier : 1f); } }
+    public float SprintSpeed { get { return sprintSpeed * (stats != null ? stats.SpeedMultiplier : 1f); } }
     public int JumpCount { get { return jumpCount; } }
     public int WallJumpCount { get { return wallJumpCount; } }
     public Transform CameraPivot { get { return cameraPivot; } }
     public bool IsLocal { get { return IsLocalPlayer; } }
 
-    /// <summary>-1 si la pared del wall run esta a la izquierda, 1 si esta a la derecha.</summary>
-    public float WallRunSide
-    {
-        get
-        {
-            if (!isWallRunning)
-                return 0f;
+    public float WallRunSide { get { return 0f; } }
 
-            if (!IsLocalPlayer)
-                return networkWallRunSide;
-
-            if (Vector3.Dot(wallRunNormal, transform.right) > 0f)
-                return -1f;
-
-            return 1f;
-        }
-    }
+    // Escala del jugador (el prefab esta achicado): las alturas del script estan en
+    // unidades locales y los raycasts en unidades del mundo.
+    private float Scale { get { return transform.lossyScale.y; } }
 
     private bool IsLocalPlayer
     {
         get { return !PhotonNetwork.InRoom || photonView.IsMine; }
     }
 
+    public void ResetAt(Pose pose)
+    {
+        bool wasEnabled = controller.enabled;
+        controller.enabled = false;
+        transform.SetPositionAndRotation(pose.position, pose.rotation);
+        velocity = Vector3.zero;
+        moveInput = Vector2.zero;
+        pitch = crouchAmount = networkCrouchAmount = leanAmount = networkLeanAmount = 0f;
+        jumpBufferTimer = jumpPressTimer = coyoteTimer = slideCooldownTimer = 0f;
+        isSliding = jumpPressedThisFrame = crouchHeld = false;
+        wallJumpsLeft = maxWallJumps;
+        if (cameraPivot != null) cameraPivot.localRotation = Quaternion.identity;
+        ApplyCrouchShape();
+        ApplyLean();
+        controller.enabled = wasEnabled;
+        if (wasEnabled) IgnoreOwnColliders();
+    }
+
     private void Awake()
     {
         controller = GetComponent<CharacterController>();
+        wallMask = wallMask.value & ~PlayerRagdoll.Mask;
+        if (controller != null)
+            controller.excludeLayers |= PlayerRagdoll.Mask;
+        foreach (Collider collider in GetComponents<Collider>())
+            collider.excludeLayers |= PlayerRagdoll.Mask;
         health = GetComponent<PlayerHealth>();
+        stats = GetComponent<NetworkPlayerStats>();
+        avatar = GetComponent<Shooter.Players.ShooterPlayer>();
         weapon = GetComponent<PlayerWeaponController>();
 
         if (cameraPivot != null)
@@ -186,17 +190,24 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
         // El CharacterController no tiene que chocar con los colliders de su propio
         // cuerpo (por ejemplo la cabeza, que se usa para los headshots).
-        Collider[] myColliders = GetComponentsInChildren<Collider>(true);
-        for (int i = 0; i < myColliders.Length; i++)
+        ownColliders = GetComponentsInChildren<Collider>(true);
+        IgnoreOwnColliders();
+    }
+
+    public void IgnoreOwnColliders()
+    {
+        if (controller == null || ownColliders == null) return;
+        for (int i = 0; i < ownColliders.Length; i++)
         {
-            if (myColliders[i] != controller)
-                Physics.IgnoreCollision(controller, myColliders[i]);
+            if (ownColliders[i] != null && ownColliders[i] != controller)
+                Physics.IgnoreCollision(controller, ownColliders[i]);
         }
     }
 
     private void Start()
     {
         wallJumpsLeft = maxWallJumps;
+        if (avatar != null) return; // ShooterPlayer administra cámara, listener y disponibilidad de la ronda.
 
         // Solo el jugador local usa su camara y su "oido" (AudioListener).
         // Si no, cada jugador veria por la camara de otro.
@@ -230,9 +241,13 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             return;
         }
 
-        if (health != null && health.IsDead)
+        if (!controller.enabled || (health != null && health.IsDead) ||
+            (avatar != null && (!avatar.CanControl || Shooter.Flow.ShooterFlowHud.IsLeaveOpen ||
+                Shooter.Chat.RoomTextChat.IsEditing || Cursor.lockState != CursorLockMode.Locked)))
         {
             velocity = Vector3.zero;
+            moveInput = Vector2.zero;
+            jumpPressedThisFrame = false;
             return;
         }
 
@@ -295,6 +310,8 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         // Los saltos en pared piden apretar de nuevo (si no, mantener la barra
         // gastaria todos los wall jumps de una).
         jumpPressedThisFrame = keyboard.spaceKey.wasPressedThisFrame;
+        if (jumpPressedThisFrame)
+            jumpPressTimer = jumpBufferTime;
     }
 
     private void Look()
@@ -349,8 +366,8 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     private void UpdateTimers(float dt)
     {
         jumpBufferTimer -= dt;
+        jumpPressTimer -= dt;
         slideCooldownTimer -= dt;
-        wallRunLockTimer -= dt;
 
         if (isGrounded)
             coyoteTimer = coyoteTime;
@@ -417,10 +434,11 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
     private bool IsCeilingAbove()
     {
-        Vector3 top = transform.position + Vector3.up * (controller.height - controller.radius);
-        float distance = (standHeight - controller.height) + 0.1f;
+        float scale = Scale;
+        Vector3 top = transform.position + Vector3.up * ((controller.height - controller.radius) * scale);
+        float distance = (standHeight - controller.height) * scale + 0.1f;
         RaycastHit hit;
-        return SphereCastIgnoringSelf(top, Vector3.up, controller.radius * 0.9f, distance, out hit);
+        return SphereCastIgnoringSelf(top, Vector3.up, controller.radius * 0.9f * scale, distance, out hit);
     }
 
     // =====================================================================
@@ -441,7 +459,8 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         }
         else
         {
-            float targetSpeed = Mathf.Lerp(GetMoveSpeed(), crouchSpeed, crouchAmount);
+            float speedMultiplier = stats != null ? stats.SpeedMultiplier : 1f;
+            float targetSpeed = Mathf.Lerp(GetMoveSpeed(), crouchSpeed, crouchAmount) * speedMultiplier;
 
             // Apuntando caminas mas lento (cada arma dice cuanto).
             if (IsAiming())
@@ -456,79 +475,29 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     }
 
     // =====================================================================
-    // Movimiento en el aire y wall run
+    // Movimiento en el aire
     // =====================================================================
 
     private void AirMove(float dt)
     {
-        UpdateWallRun();
-
         Vector3 flatVelocity = GetFlatVelocity();
+        Vector3 wishDirection = GetWishDirection();
 
-        if (isWallRunning)
+        if (wishDirection.sqrMagnitude > 0.01f)
         {
-            // Correr pegado a la pared, en la direccion en la que estas mirando.
-            Vector3 alongWall = Vector3.Cross(wallRunNormal, Vector3.up);
-            if (Vector3.Dot(alongWall, transform.forward) < 0f)
-                alongWall = -alongWall;
-
-            float speed = Mathf.Max(flatVelocity.magnitude, sprintSpeed);
-            flatVelocity = alongWall * speed;
-
-            // Un empujoncito hacia la pared para no despegarse.
-            flatVelocity -= wallRunNormal * 1f;
+            // En el aire podes redirigir la velocidad que ya tenes, pero no ganar de mas.
+            float currentSpeed = flatVelocity.magnitude;
+            float speedMultiplier = stats != null ? stats.SpeedMultiplier : 1f;
+            float targetSpeed = Mathf.Max(currentSpeed, GetMoveSpeed() * speedMultiplier);
+            Vector3 wishVelocity = wishDirection * targetSpeed;
+            flatVelocity = Vector3.MoveTowards(flatVelocity, wishVelocity, airAcceleration * dt);
         }
-        else
-        {
-            Vector3 wishDirection = GetWishDirection();
 
-            if (wishDirection.sqrMagnitude > 0.01f)
-            {
-                // En el aire podes redirigir la velocidad que ya tenes, pero no ganar de mas.
-                float currentSpeed = flatVelocity.magnitude;
-                float targetSpeed = Mathf.Max(currentSpeed, GetMoveSpeed());
-                Vector3 wishVelocity = wishDirection * targetSpeed;
-                flatVelocity = Vector3.MoveTowards(flatVelocity, wishVelocity, airAcceleration * dt);
-            }
-
-            // Techo de velocidad: esto es lo que evita que el juego se vuelva un caos.
-            flatVelocity = Vector3.ClampMagnitude(flatVelocity, maxAirSpeed);
-        }
+        // Techo de velocidad: esto es lo que evita que el juego se vuelva un caos.
+        flatVelocity = Vector3.ClampMagnitude(flatVelocity, maxAirSpeed * (stats != null ? stats.SpeedMultiplier : 1f));
 
         velocity.x = flatVelocity.x;
         velocity.z = flatVelocity.z;
-    }
-
-    private void UpdateWallRun()
-    {
-        RaycastHit wallHit;
-        bool hasSideWall = FindSideWall(out wallHit);
-
-        bool canWallRun =
-            hasSideWall &&
-            moveInput.y > 0f &&
-            wallRunLockTimer <= 0f &&
-            wallRunTimer < wallRunMaxTime &&
-            GetFlatVelocity().magnitude >= wallRunMinSpeed &&
-            !IsNearGround(wallRunMinHeight);
-
-        if (canWallRun)
-        {
-            if (!isWallRunning)
-            {
-                // Al engancharse a la pared se corta la caida.
-                if (velocity.y < 0f)
-                    velocity.y = 0f;
-            }
-
-            isWallRunning = true;
-            wallRunNormal = wallHit.normal;
-            wallRunTimer += Time.deltaTime;
-        }
-        else
-        {
-            isWallRunning = false;
-        }
     }
 
     // =====================================================================
@@ -547,18 +516,10 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             return;
         }
 
-        if (!jumpPressedThisFrame)
-            return;
-
-        // 2) Salto desde el wall run.
-        if (isWallRunning)
-        {
-            WallJump(wallRunNormal);
-            return;
-        }
-
-        // 3) Wall jump: en el aire, cerca de cualquier pared.
-        if (wallJumpsLeft > 0)
+        // 2) Wall jump: en el aire, tocando (o casi) cualquier pared.
+        // Pide apretar la barra (mantenerla no cuenta, si no gastaria todos los saltos de una),
+        // pero vale si la apretaste un toque antes de llegar a la pared.
+        if (jumpPressTimer > 0f && wallJumpsLeft > 0)
         {
             RaycastHit wallHit;
             if (FindAnyWall(out wallHit))
@@ -572,10 +533,14 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         float speed = flatVelocity.magnitude;
 
         // Bunny hop NO acumulativo:
-        // cada salto suma un poquito, pero nunca se pasa de maxBhopSpeed.
+        // el salto multiplica la velocidad (+30%), pero el tope es la velocidad de
+        // caminar/correr por ese mismo multiplicador. Asi el primer salto te da el empujon
+        // y encadenar mas saltos no suma nada.
         // Si venis de un slide (mas rapido) mantenes esa velocidad en ESTE salto,
         // pero el proximo bhop ya te vuelve a limitar.
         bool isPressingMove = GetWishDirection().sqrMagnitude > 0.01f;
+        float speedMultiplier = stats != null ? stats.SpeedMultiplier : 1f;
+        float maxBhopSpeed = GetMoveSpeed() * speedMultiplier * bhopSpeedMultiplier;
 
         float newSpeed;
         if (isSliding)
@@ -583,7 +548,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         else if (speed > maxBhopSpeed)
             newSpeed = maxBhopSpeed;
         else if (isPressingMove)
-            newSpeed = Mathf.Min(speed + bhopBoost, maxBhopSpeed);
+            newSpeed = Mathf.Min(speed * bhopSpeedMultiplier, maxBhopSpeed);
         else
             newSpeed = speed;
 
@@ -603,18 +568,24 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
     private void WallJump(Vector3 wallNormal)
     {
+        // Estilo "rebote": se saca la parte de la velocidad que iba contra la pared,
+        // se empuja para afuera y se vuelve a saltar con la altura de un salto normal.
         Vector3 flatVelocity = GetFlatVelocity();
-        flatVelocity += wallNormal * wallJumpPushSpeed;
-        flatVelocity = Vector3.ClampMagnitude(flatVelocity, maxAirSpeed);
+        Vector3 flatNormal = new Vector3(wallNormal.x, 0f, wallNormal.z).normalized;
+        float intoWall = Vector3.Dot(flatVelocity, flatNormal);
+        if (intoWall < 0f)
+            flatVelocity -= flatNormal * intoWall;
+
+        flatVelocity += flatNormal * wallJumpPushSpeed;
+        flatVelocity = Vector3.ClampMagnitude(flatVelocity, maxAirSpeed * (stats != null ? stats.SpeedMultiplier : 1f));
 
         velocity.x = flatVelocity.x;
         velocity.z = flatVelocity.z;
-        velocity.y = wallJumpUpSpeed;
+        velocity.y = Mathf.Sqrt(2f * gravity * jumpHeight);
 
         wallJumpsLeft--;
-        isWallRunning = false;
-        wallRunLockTimer = 0.3f; // para no re-engancharse a la misma pared al toque
         jumpBufferTimer = 0f;
+        jumpPressTimer = 0f;
         wallJumpCount++;
     }
 
@@ -628,14 +599,6 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
         {
             // Un poquito hacia abajo para quedar pegado al piso en las bajadas.
             velocity.y = -2f;
-            return;
-        }
-
-        if (isWallRunning)
-        {
-            velocity.y -= wallRunGravity * dt;
-            if (velocity.y < -3f)
-                velocity.y = -3f;
             return;
         }
 
@@ -653,10 +616,8 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
         if (isGrounded && !wasGrounded)
         {
-            // Aterrizaste: se recargan los saltos en pared y el wall run.
+            // Aterrizaste: se recargan los saltos en pared.
             wallJumpsLeft = maxWallJumps;
-            wallRunTimer = 0f;
-            isWallRunning = false;
         }
 
         if (!isGrounded)
@@ -714,21 +675,14 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
 
     private bool CheckWall(Vector3 direction, out RaycastHit hit)
     {
-        Vector3 origin = transform.position + Vector3.up * (controller.height * 0.5f);
-        float distance = controller.radius + wallCheckDistance;
+        Vector3 origin = transform.position + Vector3.up * (controller.height * 0.5f * Scale);
+        float distance = controller.radius * Scale + wallCheckDistance;
 
         if (!RaycastIgnoringSelf(origin, direction, distance, out hit))
             return false;
 
         // Solo cuenta como pared si es bastante vertical (no un piso ni una rampa).
         return Mathf.Abs(hit.normal.y) < 0.3f;
-    }
-
-    private bool IsNearGround(float distance)
-    {
-        RaycastHit hit;
-        Vector3 origin = transform.position + Vector3.up * 0.1f;
-        return RaycastIgnoringSelf(origin, Vector3.down, distance + 0.1f, out hit);
     }
 
     /// <summary>Raycast normal, pero ignorando los colliders del propio jugador.</summary>
@@ -773,7 +727,7 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
     public void OnPhotonSerializeView(PhotonStream stream, PhotonMessageInfo info)
     {
         // Ademas del agachado mandamos el estado que necesitan los sonidos
-        // (pasos, slide, wall run, saltos) para que los demas los escuchen.
+        // (pasos, slide, saltos) para que los demas los escuchen.
         // En los jugadores remotos estos valores se guardan directo en las variables,
         // asi las propiedades publicas (IsGrounded, IsSliding...) funcionan igual.
         if (stream.IsWriting)
@@ -781,22 +735,18 @@ public class PlayerMovement : MonoBehaviourPun, IPunObservable
             stream.SendNext(crouchAmount);
             stream.SendNext(isGrounded);
             stream.SendNext(isSliding);
-            stream.SendNext(isWallRunning);
             stream.SendNext(jumpCount);
             stream.SendNext(wallJumpCount);
             stream.SendNext(leanAmount);
-            stream.SendNext(WallRunSide);
         }
         else
         {
             networkCrouchAmount = (float)stream.ReceiveNext();
             isGrounded = (bool)stream.ReceiveNext();
             isSliding = (bool)stream.ReceiveNext();
-            isWallRunning = (bool)stream.ReceiveNext();
             jumpCount = (int)stream.ReceiveNext();
             wallJumpCount = (int)stream.ReceiveNext();
             networkLeanAmount = (float)stream.ReceiveNext();
-            networkWallRunSide = (float)stream.ReceiveNext();
         }
     }
 }

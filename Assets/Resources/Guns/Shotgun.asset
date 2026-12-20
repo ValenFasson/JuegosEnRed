@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Shotgun
   m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
   gunName: Escopeta
+  displayNameKey: WeaponShotgun
   type: 3
   icon: {fileID: 0}
   fireMode: 0

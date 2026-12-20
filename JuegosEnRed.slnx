@@ -1,14 +1,30 @@
 ﻿<Solution>
+  <Project Path="PhotonVoice.API.csproj" />
+  <Project Path="Assembly-CSharp.csproj" />
   <Project Path="PhotonRealtime.csproj" />
   <Project Path="PhotonUnityNetworking.Editor.csproj" />
-  <Project Path="Assembly-CSharp.csproj" />
   <Project Path="PhotonUnityNetworking.csproj" />
   <Project Path="PhotonUnityNetworking.Demos.csproj" />
+  <Project Path="PhotonVoice.PUN.Editor.csproj" />
+  <Project Path="PhotonVoice.csproj" />
   <Project Path="PhotonUnityNetworking.Utilities.csproj" />
+  <Project Path="Demo.PhotonVoice.Pun.csproj" />
+  <Project Path="Demo.PhotonVoice.ProximityChat.csproj" />
   <Project Path="Assembly-CSharp-Editor.csproj" />
   <Project Path="PunDemos.DemoHubEditor.csproj" />
   <Project Path="PunDemos.DemoSlotcarEditor.csproj" />
   <Project Path="PhotonChat.csproj" />
+  <Project Path="PhotonVoice.Unity.Editor.csproj" />
+  <Project Path="MicAmplifierEditor.Editor.csproj" />
   <Project Path="PhotonUnityNetworking.Utilities.PhotonPlayer.Editor.csproj" />
+  <Project Path="PhotonVoice.PermissionsRequester.csproj" />
+  <Project Path="PhotonVoice.Unity.csproj" />
+  <Project Path="PhotonVoice.PUN.csproj" />
+  <Project Path="Shooter.Rounds.Domain.csproj" />
+  <Project Path="Voice.FMOD.Editor.csproj" />
+  <Project Path="Shooter.Rounds.Tests.csproj" />
+  <Project Path="PhotonVoice.Editor.csproj" />
+  <Project Path="PhotonVoice.Utilities.Editor.csproj" />
+  <Project Path="Demo.PhotonVoice.Pun.Editor.csproj" />
   <Project Path="PhotonUnityNetworking.Utilities.Culling.Editor.csproj" />
 </Solution>

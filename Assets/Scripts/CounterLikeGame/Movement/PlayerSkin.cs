@@ -74,6 +74,9 @@ public class PlayerSkin : MonoBehaviourPun
 
     private static void Publish(int skin)
     {
+        if (!PhotonNetwork.InRoom || PhotonNetwork.LocalPlayer == null)
+            return;
+
         Hashtable properties = new Hashtable();
         properties.Add(SkinKey, skin);
         PhotonNetwork.LocalPlayer.SetCustomProperties(properties);

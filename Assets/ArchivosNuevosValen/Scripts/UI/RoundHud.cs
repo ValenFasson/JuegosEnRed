@@ -19,13 +19,38 @@ namespace Shooter.UI
         [SerializeField] private ShooterSession session;
         [SerializeField] private TMP_Text status;
         [SerializeField] private TMP_Text countdown;
+        [SerializeField] private GameObject deathOverlay;
+        [SerializeField] private TMP_Text deathTitle;
+        [SerializeField] private TMP_Text deathCause;
+        [SerializeField] private TMP_Text deathStatus;
 
         private readonly StringBuilder text = new StringBuilder();
 
         private float nextRefresh;
+        private PlayerSpectator spectator;
+        private float showDeathUntil;
+
+        private void Awake()
+        {
+            if (rounds == null)
+            {
+                rounds = FindFirstObjectByType<RoundManager>();
+            }
+
+            if (session == null)
+            {
+                session = FindFirstObjectByType<ShooterSession>();
+            }
+        }
 
         private void Start()
         {
+            if (rounds != null && deathOverlay != null && rounds.UsesCombatHealth)
+            {
+                spectator = gameObject.AddComponent<PlayerSpectator>();
+                spectator.Bind(rounds, deathOverlay.transform.parent);
+            }
+
             if (status != null)
             {
                 status.richText = false;
@@ -42,12 +67,46 @@ namespace Shooter.UI
 
             nextRefresh = Time.unscaledTime + RefreshInterval;
 
+            status.enabled = rounds.ReplayRemaining <= 0;
             RefreshCountdown();
+            RefreshDeathOverlay();
 
             if (LocalizationSettings.InitializationOperation.IsDone)
             {
                 RefreshStatus();
             }
+        }
+
+        private void RefreshDeathOverlay()
+        {
+            if (deathOverlay == null) return;
+
+            ShooterSceneFlow flow = ShooterSceneFlow.Active;
+            int actor = PhotonNetwork.InRoom ? PhotonNetwork.LocalPlayer.ActorNumber : 0;
+            bool visible = actor > 0 && rounds.HasState &&
+                (rounds.Phase == RoundPhase.Playing || rounds.Phase == RoundPhase.RoundEnded) &&
+                (flow == null || (flow.Phase == MatchFlowPhase.InMatch && !flow.IsBusy)) &&
+                !ShooterFlowHud.IsLeaveOpen && rounds.IsParticipant(actor) && !rounds.IsAlive(actor) &&
+                LocalizationSettings.InitializationOperation.IsDone;
+
+            if (!visible) showDeathUntil = 0;
+            else if (showDeathUntil == 0) showDeathUntil = Time.unscaledTime + 1.4f;
+            if (spectator != null && spectator.Watching && rounds.Phase == RoundPhase.Playing &&
+                Time.unscaledTime >= showDeathUntil) visible = false;
+
+            deathOverlay.SetActive(visible);
+            if (!visible) return;
+
+            deathTitle.text = Localize("DeathTitle");
+            deathCause.text = RoundCombatContext.TryGetKiller(actor, RoundCombatContext.MatchIndex,
+                rounds.RoundNumber, out int killer) && killer != actor
+                ? Localize("DeathCause", GetPlayerName(killer))
+                : Localize("RoundStatus", rounds.RoundNumber, GetLocalizedRoundPhase(rounds.Phase));
+
+            string result = rounds.Phase == RoundPhase.Playing
+                ? Localize("AlivePlayers", rounds.AliveCount)
+                : rounds.WinnerActor == 0 ? Localize("Draw") : Localize("Winner", GetPlayerName(rounds.WinnerActor));
+            deathStatus.text = result + "  |  " + Localize("WaitingNextRound");
         }
 
         private void RefreshStatus()

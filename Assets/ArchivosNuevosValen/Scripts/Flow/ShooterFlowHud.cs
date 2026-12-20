@@ -6,6 +6,8 @@ using UnityEngine.UI;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 using UnityEngine.Serialization;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Components;
 using UnityEngine.Localization.Settings;
 
 namespace Shooter.Flow
@@ -40,11 +42,24 @@ namespace Shooter.Flow
         public static bool IsLeaveOpen { get; private set; }
 
         private float nextRefresh;
+        private ShooterLobbyAvatars lobbyAvatars;
 
         private bool HasPauseConfiguration => pausePanel != null && leavePanel != null && areYouSurePanel != null && requestLeaveButton != null && leaveButton != null && cancelLeaveButton != null;
 
         private void Awake()
         {
+            BindMainMenuLocalizedText();
+            if (leavePanel != null)
+            {
+                Shooter.UI.ShooterMusicVolumeControl volumeControl =
+                    gameObject.AddComponent<Shooter.UI.ShooterMusicVolumeControl>();
+                volumeControl.Initialize(leavePanel.transform);
+            }
+            if (status != null)
+            {
+                lobbyAvatars = gameObject.AddComponent<ShooterLobbyAvatars>();
+                lobbyAvatars.Initialize(status);
+            }
             if (namePanel != null)
             {
                 namePanel.SetActive(false);
@@ -80,6 +95,71 @@ namespace Shooter.Flow
             }
 
             SetPauseOpen(false, false);
+        }
+
+        private static void BindMainMenuLocalizedText()
+        {
+            BindLocalizedText(
+                GameObject.Find("ConnectionStatusText")?.GetComponent<TMP_Text>(),
+                "ConnectionStatus");
+
+            BindLocalizedText(
+                GameObject.Find("CloseButton")?.GetComponentInChildren<TMP_Text>(true),
+                "Exit");
+
+            Transform orderer = GameObject.Find("InfoContainer")?.transform.Find("Orderer");
+
+            if (orderer == null)
+            {
+                return;
+            }
+
+            string[] titleKeys =
+            {
+                "InfoChallengeTitle",
+                "InfoStyleTitle",
+                "InfoVoiceTitle"
+            };
+
+            string[] descriptionKeys =
+            {
+                "InfoChallengeDescription",
+                "InfoStyleDescription",
+                "InfoVoiceDescription"
+            };
+
+            int count = Mathf.Min(orderer.childCount, titleKeys.Length);
+
+            for (int i = 0; i < count; i++)
+            {
+                Transform card = orderer.GetChild(i);
+
+                BindLocalizedText(
+                    card.Find("InfoHeadline")?.GetComponent<TMP_Text>(),
+                    titleKeys[i]);
+
+                BindLocalizedText(
+                    card.Find("InfoText")?.GetComponent<TMP_Text>(),
+                    descriptionKeys[i]);
+            }
+        }
+
+        private static void BindLocalizedText(TMP_Text target, string key)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            LocalizeStringEvent localizedText = target.GetComponent<LocalizeStringEvent>();
+
+            if (localizedText == null)
+            {
+                localizedText = target.gameObject.AddComponent<LocalizeStringEvent>();
+            }
+
+            localizedText.OnUpdateString.AddListener(value => target.text = value);
+            localizedText.StringReference = new LocalizedString("UI", key);
         }
 
         private void OnEnable()
@@ -332,7 +412,7 @@ namespace Shooter.Flow
                 return;
             }
 
-            flow.ConnectAndJoin(nameInput.text, roomInput != null ? roomInput.text : null);
+            flow.BeginSkinSelection(nameInput.text, roomInput != null ? roomInput.text : null);
 
             if (flow.IsBusy)
             {
@@ -393,6 +473,15 @@ namespace Shooter.Flow
             {
                 SetPauseOpen(false, false);
             }
+        }
+
+        public void QuitGame()
+        {
+            Application.Quit();
+
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#endif
         }
 
         private void RefreshButtons(ShooterSceneFlow flow)
@@ -666,14 +755,16 @@ namespace Shooter.Flow
             {
                 status.text += "\n" + Localize("PingValue", PhotonNetwork.GetPing());
                 status.text += "\n" + Localize("VoiceValue", PlayerProximityVoice.LocalStatus);
-
+                lobbyAvatars?.ClearPlayerPositions();
                 foreach (Photon.Realtime.Player player in PhotonNetwork.PlayerList)
                 {
                     if (!player.IsInactive)
                     {
-                        status.text += "\n" + player.NickName;
+                        lobbyAvatars?.SetPlayerPosition(player.ActorNumber, status.text.Length + 1);
+                        status.text += "\n      " + player.NickName;
                     }
                 }
+                status.text += "\n[V] Cambiar avatar";
             }
         }
 

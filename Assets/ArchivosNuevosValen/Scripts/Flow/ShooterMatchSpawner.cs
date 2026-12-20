@@ -13,7 +13,7 @@ namespace Shooter.Flow
     {
         private const float TickInterval = 0.2f;
 
-        [SerializeField] private string playerPrefab = "TestPlayerValen";
+        [SerializeField] private string playerPrefab = "DefinitivePlayer";
 
         private RoundManager rounds;
         private ShooterPlayer localAvatar;

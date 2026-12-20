@@ -51,11 +51,12 @@ MonoBehaviour:
   - RpcRequestShot
   - RpcSetHealth
   - RpcSetOwnerAmmo
-  - RpcSetVisual
+  - RpcSpawnBullet
   - RpcRequestDrop
   - RpcRequestPickup
   - RpcSetWeapon
-  - RpcSpawnBullet
+  - RpcSetVisual
+  - RpcRequestCollection
   DisableAutoOpenWizard: 1
   ShowSettings: 1
   DevRegionSetOnce: 0

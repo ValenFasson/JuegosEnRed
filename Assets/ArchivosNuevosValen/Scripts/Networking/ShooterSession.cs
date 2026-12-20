@@ -17,7 +17,7 @@ namespace Shooter.Networking
         [SerializeField] private string gameVersion = "shooter-dev-4";
         [SerializeField] private int maxPlayers = 4;
         [SerializeField] private string nickname;
-        [SerializeField] private string playerPrefab = "TestPlayerValen";
+        [SerializeField] private string playerPrefab = "DefinitivePlayer";
 
         private bool joining;
         private bool attempted;

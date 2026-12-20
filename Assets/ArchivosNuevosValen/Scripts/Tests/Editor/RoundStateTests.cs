@@ -20,6 +20,32 @@ namespace Shooter.Rounds.Tests
         }
 
         [Test]
+        public void DebugWinEndsMatchWithoutChangingCombatStatsOrPreviousScores()
+        {
+            RoundState playing = StartRound(Three);
+            RoundState result = playing.DebugWinMatch(2);
+            Assert.That(result.Phase, Is.EqualTo(RoundPhase.MatchEnded));
+            Assert.That(result.Winner, Is.EqualTo(2));
+            Assert.That(result.Revision, Is.EqualTo(playing.Revision + 1));
+            Assert.That(result.Scores, Is.EqualTo(new[] { 0, RoundState.TargetScore, 0 }));
+            Assert.That(result.Alive, Is.EqualTo(new[] { 2 }));
+            Assert.That(result.Statistics, Is.SameAs(playing.Statistics));
+            Assert.That(playing.ScoreOf(2), Is.Zero);
+            Assert.That(result.DebugWinMatch(2), Is.Null);
+        }
+
+        [Test]
+        public void DebugWinRequiresALivePlayerAndAnActiveRound()
+        {
+            Assert.That(RoundState.Initial.DebugWinMatch(1), Is.Null);
+            RoundState countdown = RoundState.Initial.Advance(0, Three, None, Countdown, Intermission);
+            Assert.That(countdown.DebugWinMatch(1).Winner, Is.EqualTo(1));
+            Assert.That(countdown.DebugWinMatch(4), Is.Null);
+            RoundState playing = StartRound(Three).Advance(6000, Three, new[] { 1 }, Countdown, Intermission);
+            Assert.That(playing.DebugWinMatch(1), Is.Null);
+        }
+
+        [Test]
         public void OnePlayerWaits()
         {
             Assert.That(RoundState.Initial.Advance(0, new[] { 1 }, None, Countdown, Intermission), Is.Null);

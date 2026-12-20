@@ -28,6 +28,8 @@ public class PlayerHitboxes : MonoBehaviour
     [SerializeField] private float forearmRadius = 0.09f;
 
     private PlayerAnimation playerAnimation;
+    private PlayerHealth health;
+    private readonly System.Collections.Generic.List<Collider> capsules = new System.Collections.Generic.List<Collider>(10);
     private GameObject skin;
     private Transform headBone;
 
@@ -35,7 +37,7 @@ public class PlayerHitboxes : MonoBehaviour
     public static bool IgnoreForBullets(Collider hit)
     {
         // La capsula de movimiento no es una hitbox.
-        if (hit is CharacterController)
+        if (hit is CharacterController || (PlayerRagdoll.Mask & (1 << hit.gameObject.layer)) != 0)
             return true;
 
         // De los triggers solo cuentan las hitboxes de los jugadores.
@@ -44,6 +46,7 @@ public class PlayerHitboxes : MonoBehaviour
 
     private void Awake()
     {
+        health = GetComponent<PlayerHealth>();
         playerAnimation = GetComponent<PlayerAnimation>();
         headHitbox.localScale = headSize;
     }
@@ -54,15 +57,21 @@ public class PlayerHitboxes : MonoBehaviour
         if (skin != playerAnimation.Skin)
             CreateHitboxes();
 
-        if (headBone == null)
+        bool alive = !health.IsDead;
+        if (capsules.Count > 0 && capsules[0].enabled != alive)
+            foreach (Collider capsule in capsules)
+                capsule.enabled = alive;
+
+        if (!alive || headBone == null)
             return;
 
-        headHitbox.position = headBone.position + headBone.up * headOffset;
+        headHitbox.position = headBone.position + headBone.up * (headOffset * transform.lossyScale.y);
         headHitbox.rotation = headBone.rotation;
     }
 
     private void CreateHitboxes()
     {
+        capsules.Clear();
         skin = playerAnimation.Skin;
         headBone = null;
         if (skin == null)
@@ -102,6 +111,7 @@ public class PlayerHitboxes : MonoBehaviour
         hitbox.transform.SetParent(start, true);
 
         CapsuleCollider capsule = hitbox.AddComponent<CapsuleCollider>();
+        capsules.Add(capsule);
         capsule.isTrigger = true;
         capsule.direction = 2; // a lo largo del eje Z, que apunta al otro hueso
         capsule.radius = radius;

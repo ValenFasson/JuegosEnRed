@@ -90,8 +90,8 @@ public class FirstPersonBody : MonoBehaviour
             return;
 
         CopyPose();
-        PlaceUnderCamera();
-        PlaceHands();
+        PlaceUnderCamera(movement.CameraPivot);
+        PlaceHands(weapon.CurrentGun, weapon.RightVisual, weapon.IsDual ? weapon.LeftVisual : null);
     }
 
     // =====================================================================
@@ -113,6 +113,37 @@ public class FirstPersonBody : MonoBehaviour
         body.name = "FirstPersonBody";
         body.transform.localScale = sourceSkin.transform.localScale;
 
+        PrepareBody();
+    }
+
+    // La repeticion ya tiene la pose grabada. Solo necesita el ajuste de cuerpo y manos.
+    internal FirstPersonBody CreateReplayBody(GameObject model)
+    {
+        var replay = model.AddComponent<FirstPersonBody>();
+        replay.enabled = false;
+        replay.body = model;
+        replay.rifleRight = rifleRight;
+        replay.rifleLeft = rifleLeft;
+        replay.pistolRight = pistolRight;
+        replay.pistolLeft = pistolLeft;
+        replay.dualLeft = dualLeft;
+        replay.handScale = handScale;
+        replay.neckBack = neckBack;
+        replay.neckBackLookingDown = neckBackLookingDown;
+        replay.minNeckDistance = minNeckDistance;
+        replay.neckCapSize = neckCapSize;
+        replay.PrepareBody();
+        return replay;
+    }
+
+    internal void PoseReplay(Transform view, GunDefinition gun, Transform right, Transform left)
+    {
+        PlaceUnderCamera(view);
+        PlaceHands(gun, right, left);
+    }
+
+    private void PrepareBody()
+    {
         Animator animator = body.GetComponent<Animator>();
         neck = animator.GetBoneTransform(HumanBodyBones.Neck);
         leftUpperArm = animator.GetBoneTransform(HumanBodyBones.LeftUpperArm);
@@ -137,7 +168,7 @@ public class FirstPersonBody : MonoBehaviour
                 renderers[i].enabled = false;
         }
 
-        FindBones();
+        if (sourceSkin != null) FindBones();
         CreateNeckCap(renderers);
         neck.localScale = Vector3.zero;
     }
@@ -197,7 +228,7 @@ public class FirstPersonBody : MonoBehaviour
         Transform chest = neck.parent;
         cap.transform.SetParent(chest, false);
         cap.transform.position = neck.position;
-        cap.transform.localScale = neckCapSize / chest.lossyScale.x; // los huesos estan escalados
+        cap.transform.localScale = neckCapSize * transform.lossyScale.x / chest.lossyScale.x; // los huesos estan escalados
 
         Renderer capRenderer = cap.GetComponent<Renderer>();
         capRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -229,12 +260,12 @@ public class FirstPersonBody : MonoBehaviour
         }
     }
 
-    private void PlaceUnderCamera()
+    private void PlaceUnderCamera(Transform view)
     {
-        Vector3 cameraPosition = movement.CameraPivot.position;
+        Vector3 cameraPosition = view.position;
 
         // 0 = mirando al frente (o arriba), 1 = mirando totalmente para abajo.
-        float pitch = movement.CameraPivot.localEulerAngles.x;
+        float pitch = view.eulerAngles.x;
         if (pitch > 180f)
             pitch = 0f; // Unity da 0..360: de 270 a 360 es mirando para arriba
         float lookingDown = Mathf.Clamp01(pitch / 89f);
@@ -252,9 +283,8 @@ public class FirstPersonBody : MonoBehaviour
     // Manos (IK)
     // =====================================================================
 
-    private void PlaceHands()
+    private void PlaceHands(GunDefinition definition, Transform rightGun, Transform leftGun)
     {
-        Transform rightGun = weapon.RightVisual;
 
         // Sin arma, o mirando por la mira del sniper (el arma se esconde): brazos de la animacion.
         if (rightGun == null || !rightGun.gameObject.activeInHierarchy)
@@ -264,31 +294,31 @@ public class FirstPersonBody : MonoBehaviour
             return;
         }
 
-        if (weapon.CurrentGun.Type != GunType.Pistol)
+        if (definition.Type != GunType.Pistol)
         {
-            PlaceRightHand(rightGun, rifleRight);
-            PlaceLeftHand(rightGun, rifleLeft);
+            PlaceRightHand(rightGun, rifleRight, definition);
+            PlaceLeftHand(rightGun, rifleLeft, definition);
             return;
         }
 
-        PlaceRightHand(rightGun, pistolRight);
+        PlaceRightHand(rightGun, pistolRight, definition);
 
-        if (weapon.IsDual && weapon.LeftVisual != null)
-            PlaceLeftHand(weapon.LeftVisual, dualLeft);
+        if (leftGun != null)
+            PlaceLeftHand(leftGun, dualLeft, definition);
         else
-            PlaceLeftHand(rightGun, pistolLeft);
+            PlaceLeftHand(rightGun, pistolLeft, definition);
     }
 
-    private void PlaceRightHand(Transform gun, HandGrip grip)
+    private void PlaceRightHand(Transform gun, HandGrip grip, GunDefinition definition)
     {
-        Vector3 position = grip.position + weapon.CurrentGun.RightHandOffset;
+        Vector3 position = grip.position + definition.RightHandOffset;
         BendArm(rightUpperArm, rightLowerArm, rightHand, gun.position + gun.rotation * position);
         PoseHand(rightHand, rightFingers, rightOpen, gun, grip);
     }
 
-    private void PlaceLeftHand(Transform gun, HandGrip grip)
+    private void PlaceLeftHand(Transform gun, HandGrip grip, GunDefinition definition)
     {
-        Vector3 position = grip.position + weapon.CurrentGun.LeftHandOffset;
+        Vector3 position = grip.position + definition.LeftHandOffset;
         BendArm(leftUpperArm, leftLowerArm, leftHand, gun.position + gun.rotation * position);
         PoseHand(leftHand, leftFingers, leftOpen, gun, grip);
     }

@@ -22,7 +22,6 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     [Tooltip("Mano izquierda (solo se usa con doble pistola).")]
     [SerializeField] private Transform leftWeaponSocket;
     [SerializeField] private Camera aimCamera;
-    [SerializeField] private AudioSource audioSource;
 
     [Header("Agarrar armas")]
     [SerializeField] private float pickupRange = 3f;
@@ -51,14 +50,27 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     private float nextLocalShotTime;
     private float lastShotTime = -100f;
     private bool isReloading;
+    private float reloadStarted;
     private bool isAiming;
     private WeaponPickup lookedPickup;
+    private PowerUpPickup nearbyPickup;
+    private NetworkPlayerStats stats;
+    private Transform releasing;
+    private Vector3 releasePosition;
+    private Quaternion releaseRotation;
+    private float releaseStart;
+    public bool IsReleasing => releasing != null;
 
     public GunDefinition CurrentGun => currentGun;
+    public GunDefinition StartingGun => startingGun;
     public bool IsDual => isDual;
     public bool IsAiming => isAiming;
     public bool IsReloading => isReloading;
+    public float ReloadProgress => isReloading && currentGun != null
+        ? Mathf.Clamp01((Time.time - reloadStarted) / Mathf.Max(.001f, currentGun.ReloadTime)) : 0f;
     public float LastShotTime => lastShotTime;
+    internal Transform WeaponSocket => weaponSocket;
+    internal Transform LeftWeaponSocket => leftWeaponSocket;
     public Transform RightVisual => rightVisual != null ? rightVisual.transform : null;
     public Transform LeftVisual => leftVisual != null ? leftVisual.transform : null;
     public int MagazineAmmo => magazineAmmo;
@@ -77,6 +89,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         combatAuthority = GetComponent<GunCombatAuthority>();
         inventory = GetComponent<PlayerInventory>();
         playerHealth = GetComponent<PlayerHealth>();
+        stats = GetComponent<NetworkPlayerStats>();
         movement = GetComponent<PlayerMovement>();
         playerAnimation = GetComponent<PlayerAnimation>();
         if (aimCamera == null)
@@ -87,7 +100,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
     private void Start()
     {
-        if (startingGun != null)
+        if (startingGun != null && (!PhotonNetwork.InRoom || GetComponent<ShooterCombatLifecycle>() == null))
         {
             SetWeapon(startingGun, false);
             magazineAmmo = startingGun.MagazineSize;
@@ -95,11 +108,47 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         }
     }
 
+    // Sólo anticipamos el gesto de soltar. El Master sigue validando el
+    // inventario y es el único que genera un arma recogible.
+    public void BeginRelease()
+    {
+        releasing = isDual ? LeftVisual : RightVisual;
+        if (releasing == null) return;
+        releaseStart = Time.unscaledTime;
+        releasePosition = releasing.localPosition;
+        releaseRotation = releasing.localRotation;
+        isAiming = false;
+    }
+
+    private void EndRelease()
+    {
+        if (releasing == null) return;
+        releasing.SetLocalPositionAndRotation(releasePosition, releaseRotation);
+        releasing = null;
+    }
+
     private void Update()
     {
-        if (!IsLocalPlayer || (playerHealth != null && playerHealth.IsDead))
+        if (IsReleasing)
+        {
+            float elapsed = Time.unscaledTime - releaseStart;
+            if (elapsed < 0.65f && ShooterCombatLifecycle.InputAvailable && (playerHealth == null || !playerHealth.IsDead))
+            {
+                float t = 1f - Mathf.Exp(-18f * (elapsed + Time.unscaledDeltaTime));
+                releasing.SetLocalPositionAndRotation(
+                    releasePosition + new Vector3(0f, 0.12f, 0.5f) * t,
+                    releaseRotation * Quaternion.Euler(-12f * t, 0f, 55f * t));
+                return;
+            }
+            // Solicitud rechazada o cambio de fase sin confirmación.
+            EndRelease();
+        }
+
+        if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable || (playerHealth != null && playerHealth.IsDead))
         {
             isAiming = false;
+            lookedPickup = null;
+            nearbyPickup = null;
             return;
         }
 
@@ -107,11 +156,12 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         Mouse mouse = Mouse.current;
 
         lookedPickup = FindPickupInFront();
+        nearbyPickup = stats != null ? PowerUpPickup.FindNearest(stats) : null;
 
         if (keyboard != null && keyboard.fKey.wasPressedThisFrame)
             Interact();
 
-        if (currentGun == null)
+        if (currentGun == null || IsReleasing)
         {
             isAiming = false;
             return;
@@ -141,6 +191,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     /// <summary>Pone un arma en la mano (o ninguna si gun es null).</summary>
     public void SetWeapon(GunDefinition gun, bool dual)
     {
+        ResetLocalRequests();
         currentGun = gun;
         isDual = gun != null && dual;
         isReloading = false;
@@ -183,6 +234,8 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         visual.name = currentGun.Prefab.name; // sin "(Clone)", para encontrar el cañon por nombre
         visual.transform.localPosition = currentGun.FirstPersonPosition;
         visual.transform.localRotation = Quaternion.identity;
+        foreach (Collider collider in visual.GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+        foreach (Rigidbody body in visual.GetComponentsInChildren<Rigidbody>(true)) { body.isKinematic = true; body.useGravity = false; }
 
         // El arma en primera persona no proyecta sombra (se veia una mancha rara en el piso).
         Renderer[] renderers = visual.GetComponentsInChildren<Renderer>(true);
@@ -215,6 +268,9 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
         if (IsLocalPlayer)
             return left ? leftMuzzle : rightMuzzle;
+
+        if (playerAnimation == null)
+            return null;
 
         return left ? playerAnimation.LeftMuzzle : playerAnimation.RightMuzzle;
     }
@@ -250,7 +306,11 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         if (inventory == null || aimCamera == null)
             return;
 
-        if (lookedPickup != null)
+        if (nearbyPickup != null && (lookedPickup == null ||
+            (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
+            (lookedPickup.transform.position - transform.position).sqrMagnitude))
+            nearbyPickup.RequestCollection(stats);
+        else if (lookedPickup != null)
             inventory.RequestPickup(lookedPickup);
         else if (currentGun != null)
             inventory.RequestDrop(aimCamera.transform.position, aimCamera.transform.forward);
@@ -263,7 +323,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
             return null;
 
         Ray ray = new Ray(aimCamera.transform.position, aimCamera.transform.forward);
-        RaycastHit[] hits = Physics.SphereCastAll(ray, 0.2f, pickupRange, ~0, QueryTriggerInteraction.Ignore);
+        RaycastHit[] hits = Physics.SphereCastAll(ray, 0.2f, pickupRange, ~PlayerRagdoll.Mask, QueryTriggerInteraction.Ignore);
 
         // Nos quedamos con lo mas cercano que no sea nuestro propio cuerpo.
         RaycastHit closest = new RaycastHit();
@@ -284,7 +344,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
             return null;
 
         WeaponPickup pickup = closest.collider.GetComponentInParent<WeaponPickup>();
-        if (pickup == null || pickup.IsTaken || pickup.Gun == null)
+        if (pickup == null || !pickup.CanCollect(transform, pickupRange))
             return null;
 
         return pickup;
@@ -296,10 +356,13 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
     private void TryFire()
     {
+        if (currentGun == null || !ShooterCombatLifecycle.InputAvailable ||
+            (playerHealth != null && playerHealth.IsDead))
+            return;
+
         // En el slide y en el wall run no se puede disparar.
         if (movement != null && (movement.IsSliding || movement.IsWallRunning))
             return;
-
         if (currentGun.FireMode == GunFireMode.Burst || isReloading || Time.time < nextLocalShotTime)
             return;
 
@@ -368,6 +431,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
 
     private void TryReload()
     {
+        if (currentGun == null || !ShooterCombatLifecycle.InputAvailable || (playerHealth != null && playerHealth.IsDead)) return;
         if (isReloading || magazineAmmo >= MagazineSize || reserveAmmo <= 0)
             return;
 
@@ -377,6 +441,7 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
             return;
         }
 
+        reloadStarted = Time.time;
         isReloading = true;
         PlaySound(currentGun.Audio.Reload);
         PlayAnimation(rightAnimation, currentGun.Animations.Reload);
@@ -416,32 +481,48 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
     // Cartel "F - Agarrar"
     // =====================================================================
 
-    private void OnGUI()
+    /// <summary>Texto del cartel de abajo de la mira ("" si no hay nada para agarrar). Lo muestra el PlayerHUD.</summary>
+    public string GetPickupPrompt(bool english)
     {
-        if (!IsLocalPlayer || lookedPickup == null)
-            return;
-
-        string text = "[F] Agarrar " + lookedPickup.Gun.GunName;
+        if (!IsLocalPlayer || !ShooterCombatLifecycle.InputAvailable)
+            return "";
+        if (nearbyPickup != null && (lookedPickup == null ||
+            (nearbyPickup.transform.position - transform.position).sqrMagnitude <=
+            (lookedPickup.transform.position - transform.position).sqrMagnitude))
+            return (english ? "[F] Pick up " : "[F] Recoger ") + nearbyPickup.DisplayName;
+        if (lookedPickup == null)
+            return "";
         if (currentGun == lookedPickup.Gun && currentGun.CanDualWield && !isDual)
-            text = "[F] Doble " + lookedPickup.Gun.GunName;
-
-        GUI.Label(new Rect(Screen.width * 0.5f - 100f, Screen.height * 0.5f + 40f, 200f, 25f), text);
+            return (english ? "[F] Dual " : "[F] Doble ") + lookedPickup.Gun.DisplayName;
+        return (english ? "[F] Pick up " : "[F] Agarrar ") + lookedPickup.Gun.DisplayName;
     }
 
     // =====================================================================
     // Ayudas
     // =====================================================================
 
+    public void ResetLocalRequests()
+    {
+        EndRelease();
+        requestSequence = 0;
+        nextLocalShotTime = 0f;
+        isReloading = false;
+        isAiming = false;
+        lookedPickup = null;
+        nearbyPickup = null;
+        StopAllCoroutines();
+    }
+
     private void PlaySound(AudioClip clip)
     {
         if (clip == null)
             return;
 
-        if (audioSource == null)
-            audioSource = GetComponent<AudioSource>();
+        Vector3 soundPosition = aimCamera != null
+            ? aimCamera.transform.position
+            : transform.position;
 
-        if (audioSource != null)
-            audioSource.PlayOneShot(clip);
+        AudioSource.PlayClipAtPoint(clip, soundPosition, 1f);
     }
 
     private static void PlayAnimation(Animation animation, AnimationClip clip)
@@ -494,3 +575,4 @@ public sealed class PlayerWeaponController : MonoBehaviourPun
         return instanceRoot.Find(path);
     }
 }
+

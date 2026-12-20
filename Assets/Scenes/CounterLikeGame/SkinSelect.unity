@@ -3950,7 +3950,7 @@ MonoBehaviour:
   partySize: 2
   gameSceneName: PlayerTestScene
   startDelay: 2
-  playerPrefab: {fileID: 7126548249972158887, guid: c3125c5015db7254182a86953f2d7692, type: 3}
+  playerPrefab: {fileID: 7126548249972158887, guid: 31d32b9b2d0ea744ba0f1f7d21c8bb1a, type: 3}
   myDisplay: {fileID: 268168838}
   otherDisplays:
   - {fileID: 1654947734}

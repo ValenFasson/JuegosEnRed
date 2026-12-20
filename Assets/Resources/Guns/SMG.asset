@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: SMG
   m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
   gunName: Subfusil
+  displayNameKey: WeaponSMG
   type: 1
   icon: {fileID: 0}
   fireMode: 1

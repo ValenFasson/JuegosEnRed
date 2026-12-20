@@ -10,9 +10,10 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b8c1106d01aa421a9e4e9c02450e01ea, type: 3}
-  m_Name: TestPistol
+  m_Name: Pistol
   m_EditorClassIdentifier: Assembly-CSharp::GunDefinition
-  gunName: Test Pistol
+  gunName: Pistol
+  displayNameKey: WeaponPistol
   type: 0
   icon: {fileID: 0}
   fireMode: 0

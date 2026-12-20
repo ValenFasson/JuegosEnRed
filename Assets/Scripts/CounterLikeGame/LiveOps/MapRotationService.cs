@@ -5,7 +5,7 @@ using UnityEngine;
 public sealed class MapRotationService : MonoBehaviour
 {
     [SerializeField] private ShooterRemoteConfigService remoteConfig;
-    [SerializeField] private string[] availableMaps = { "FPS1", "FPS2" };
+    [SerializeField] private string[] availableMaps = { "FPS1", "FPS2", "FPS3" };
 
     public string GetMap(int matchIndex)
     {
