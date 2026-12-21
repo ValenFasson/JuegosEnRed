@@ -78,7 +78,7 @@ namespace Shooter.Networking
 
                 return false;
             }
-
+            
             if (rounds == null || !rounds.HasValidSpawns || maxPlayers > rounds.SpawnCapacity)
             {
                 SetError("Invalid RoundManager configuration.");
@@ -105,25 +105,32 @@ namespace Shooter.Networking
 
         private void Connect()
         {
-            previousRunInBackground = Application.runInBackground;
+            previousRunInBackground = Application.runInBackground; // preguntar al profe pq se guarda el estado anterior antes de ponerlo en true. 
 
-            Application.runInBackground = true;
+            Application.runInBackground = true; // Opcion de Unity para que el programa se siga ejecutando en segundo plano. 
+            // importante para juegos online, ya que si el jugador cambia de ventana o minimiza el juego, la conexion no se pierde.
 
             PhotonNetwork.AutomaticallySyncScene = false;
+            // deshabilitar la sincronizacion automatica de escenas, ya que el juego no tiene escenas sincronizadas entre jugadores.
 
             AppSettings settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
+            // establece los settings con la clase de photon, para que se pueda modificar sin afectar los settings originales. Por eso se copia como base AppSettings()
 
             settings.AppVersion = gameVersion;
 
             PhotonNetwork.NickName = string.IsNullOrWhiteSpace(nickname) ? $"Player-{Random.Range(1000, 10000)}" : nickname.Trim();
+                        // asigna un nickname al jugador, si no se proporciona uno, se genera uno aleatorio.
 
             Status = "Connecting";
+                        // actualizar el estado de la conexion.
 
             ownsConnection = PhotonNetwork.ConnectUsingSettings(settings);
+            // queda en true si pudo conectar. 
 
             if (!ownsConnection)
             {
                 Application.runInBackground = previousRunInBackground;
+                                // restaurar el estado anterior de runInBackground si la conexion falla.
 
                 SetError("Connection request failed.");
             }
@@ -132,11 +139,12 @@ namespace Shooter.Networking
         public override void OnConnectedToMaster()
         {
             if (!ownsConnection || joining || attempted || PhotonNetwork.InRoom)
+            // sale si esta en otro estado de conexion, si ya esta en una sala o si ya intento unirse a una sala.
             {
-                return;
+                return; 
             }
 
-            if (!RoundManager.SetLocalReady(false))
+            if (!RoundManager.SetLocalReady(false)) // set local ready significa q el jugador no puso ready. 
             {
                 SetError("Could not initialize player properties.");
 
@@ -151,14 +159,14 @@ namespace Shooter.Networking
             attempted = true;
             joining = true;
 
-            Status = $"Joining {roomName}";
+            Status = $"Joining {roomName}"; // actualiza el estado de conexion. 
 
-            RoomOptions options = new RoomOptions
+            RoomOptions options = new RoomOptions // crea una nueva instancia de RoomOptions para configurar la sala.
             {
                 MaxPlayers = (byte)maxPlayers,
                 CleanupCacheOnLeave = true,
                 PlayerTtl = 0,
-                EmptyRoomTtl = 0,
+                EmptyRoomTtl = 0, // una vez arrancada la partida se agrega el ttl. asi esto funciona durante el juego y no en la sala de espera.
                 BroadcastPropsChangeToAll = true,
                 CustomRoomProperties = RoundManager.InitialRoomProperties(rounds.UsesCombatHealth)
             };
@@ -175,6 +183,7 @@ namespace Shooter.Networking
         {
             if (!ownsConnection)
             {
+                SetError("Joined room without owning connection.");
                 return;
             }
 
@@ -184,10 +193,11 @@ namespace Shooter.Networking
 
             if (localPlayer != null)
             {
+                SetError("Local player already exists.");
                 return;
             }
 
-            rounds.ReadState();
+            rounds.ReadState(); // lee el estado de la ronda desde las propiedades de la sala y lo guarda en el RoundManager.
 
             if (!rounds.HasState || !RoundManager.SetLocalReady(false))
             {
@@ -196,14 +206,15 @@ namespace Shooter.Networking
                 return;
             }
 
-            SpawnLocalPlayer();
+            SpawnLocalPlayer(); // abajo esta la funcion
         }
 
         private void SpawnLocalPlayer()
         {
-            int actor = PhotonNetwork.LocalPlayer.ActorNumber;
+            int actor = PhotonNetwork.LocalPlayer.ActorNumber; // el actor number es para poder identificarlos en la sala
 
-            if (!rounds.TryGetSpawn(actor, out Pose pose))
+            if (!rounds.TryGetSpawn(actor, out Pose pose)) // try get spawn tb esta en round manager. 
+                // esa funcion busca un spawn disponible. 
             {
                 AbortJoin("No spawn available.");
 
@@ -219,7 +230,7 @@ namespace Shooter.Networking
                 return;
             }
 
-            StartCoroutine(ConfirmPlayerReady(player));
+            StartCoroutine(ConfirmPlayerReady(player)); // confirma que el jugador esta listo
         }
 
         private IEnumerator ConfirmPlayerReady(ShooterPlayer player)
@@ -238,7 +249,7 @@ namespace Shooter.Networking
                 yield break;
             }
 
-            loadingOverlay.SetVisible(false);
+            loadingOverlay.SetVisible(false); // oculta el overlay de carga, ya que el jugador esta listo para jugar.
         }
 
         private void AbortJoin(string message)
@@ -247,11 +258,11 @@ namespace Shooter.Networking
 
             if (PhotonNetwork.InRoom)
             {
-                PhotonNetwork.LeaveRoom(false);
+                PhotonNetwork.LeaveRoom(false); // el false es para salir y que se libere el lugar para que entre otro jugador. "BecomeInactive = false"
             }
         }
 
-        private void SetError(string message)
+        private void SetError(string message) // debugger para errores.  
         {
             loadingOverlay?.SetVisible(false);
 
@@ -277,11 +288,11 @@ namespace Shooter.Networking
         public override void OnDisconnected(DisconnectCause cause)
         {
             loadingOverlay?.SetVisible(false);
-
+            // el ? es si no es null llama al metodo, en este caso SetVisible. 
             joining = false;
             localPlayer = null;
 
-            Status = cause.ToString();
+            Status = cause.ToString(); // pasa la causa de disconnect a Status para que se vea en el overlay de carga.
         }
 
         public override void OnLeftRoom()
@@ -310,7 +321,7 @@ namespace Shooter.Networking
 
             if (!quitting && PhotonNetwork.IsConnected)
             {
-                PhotonNetwork.Disconnect();
+                PhotonNetwork.Disconnect(); // desconecta si esta conectado a photon y su estado de quitting esta en true todavia. 
             }
         }
     }
