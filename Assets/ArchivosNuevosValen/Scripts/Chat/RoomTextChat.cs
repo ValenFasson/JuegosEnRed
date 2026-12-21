@@ -8,6 +8,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
+using UnityEngine.Localization;
+using UnityEngine.Localization.Settings;
 
 namespace Shooter.Chat
 {
@@ -36,6 +38,7 @@ namespace Shooter.Chat
         private static float nextSend;
         private static Room sessionRoom;
         private bool editing;
+        private Locale placeholderLocale;
         private float visibleUntil;
 
         public static bool IsEditing { get; private set; }
@@ -176,7 +179,11 @@ namespace Shooter.Chat
                 }
             }
 
-            if (!editing)
+            if (editing)
+            {
+                RefreshPlaceholder();
+            }
+            else
             {
                 SetHistoryVisible(Time.unscaledTime < visibleUntil);
             }
@@ -195,6 +202,23 @@ namespace Shooter.Chat
             {
                 Refresh();
             }
+        }
+
+        private static string Localize(string key)
+        {
+            return LocalizationSettings.StringDatabase.GetLocalizedString("UI", key);
+        }
+
+        private void RefreshPlaceholder()
+        {
+            if (!LocalizationSettings.InitializationOperation.IsDone || input.placeholder is not TMP_Text hint)
+                return;
+
+            Locale locale = LocalizationSettings.SelectedLocale;
+            if (locale == null || locale == placeholderLocale) return;
+
+            hint.text = Localize("TypeMessage");
+            placeholderLocale = locale;
         }
 
         private void OpenInput()
