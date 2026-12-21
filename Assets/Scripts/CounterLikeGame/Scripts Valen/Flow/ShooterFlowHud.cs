@@ -77,6 +77,13 @@ namespace Shooter.Flow
 
             if (reconnectButton != null)
             {
+                BindLocalizedText(
+                    reconnectButton.GetComponentInChildren<TMP_Text>(true),
+                    "Reconnect");
+            }
+
+            if (reconnectButton != null)
+            {
                 reconnectButton.gameObject.SetActive(false);
             }
 
@@ -764,7 +771,7 @@ namespace Shooter.Flow
                         status.text += "\n      " + player.NickName;
                     }
                 }
-                status.text += "\n[V] Cambiar avatar";
+                status.text += "\n" + Localize("ChangeAvatar");
             }
         }
 
