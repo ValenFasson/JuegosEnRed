@@ -12,6 +12,7 @@ namespace Shooter.Networking
     [DisallowMultipleComponent]
     public sealed class ShooterSession : MonoBehaviourPunCallbacks
     {
+        
         [SerializeField] private RoundManager rounds;
         [SerializeField] private string roomName = "Valen-ShooterTest-v4";
         [SerializeField] private string gameVersion = "shooter-dev-4";
@@ -19,24 +20,30 @@ namespace Shooter.Networking
         [SerializeField] private string nickname;
         [SerializeField] private string playerPrefab = "DefinitivePlayer";
 
+        // Estados de la sesión
         private bool joining;
         private bool attempted;
         private bool ownsConnection;
         private bool quitting;
         private bool previousRunInBackground;
 
+        // Referencias locales
         private GameObject localPlayer;
         private SceneLoadingOverlay loadingOverlay;
 
+        // solo este script puede modificar el status, otros scripts solo pueden leerlo
         public string Status { get; private set; } = "Waiting";
 
         private void OnValidate()
         {
+            //clamp para limitar el número de jugadores entre 2 y 16
             maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
         }
 
         private void Start()
         {
+
+            // si no esta activo el flujo de la escena, deshabilitar este script para evitar conflictos
             if (ShooterSceneFlow.Active != null)
             {
                 enabled = false;
@@ -44,13 +51,15 @@ namespace Shooter.Networking
                 return;
             }
 
+            // agregar el overlay de carga a la escena, este codigo
+            // se ejecuta antes de que el jugador se conecte a la sala, para mostrar un mensaje de carga mientras se conecta
             loadingOverlay = gameObject.AddComponent<SceneLoadingOverlay>();
 
             maxPlayers = Mathf.Clamp(maxPlayers, 2, 16);
 
-            if (!ValidateConfiguration())
+            if (!ValidateConfiguration()) // llamada a validar y si se completo continua con la conexion. 
             {
-                return;
+                return; 
             }
 
             loadingOverlay.SetVisible(true);
@@ -58,11 +67,12 @@ namespace Shooter.Networking
             Connect();
         }
 
-        private bool ValidateConfiguration()
+        private bool ValidateConfiguration()  //trouble shooting, de los parametros de la sala y el jugador. 
+
         {
             GameObject prefab = Resources.Load<GameObject>(playerPrefab);
 
-            if (ShooterSceneFlow.Active != null || PhotonNetwork.IsConnected)
+            if (ShooterSceneFlow.Active != null || PhotonNetwork.IsConnected) 
             {
                 SetError("A network session is already active.");
 
