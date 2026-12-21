@@ -120,16 +120,18 @@ namespace Shooter.Flow
         public string DefaultRoomName => roomName;
 
         public bool CanRequestLeave => !busy && !wantsMenu && PhotonNetwork.InRoom && SceneManager.GetActiveScene().name == TargetScene;
-
+        // puede salir si no está ocupado, no quiere ir al menú, está en una sala y la escena activa es la escena objetivo.
         public bool CanReconnect => !busy && !PhotonNetwork.InRoom && !string.IsNullOrEmpty(reconnectRoom) && Time.realtimeSinceStartup < reconnectUntil;
-
+        // puede reconectar si no está ocupado, no está en una sala, tiene una sala de reconexión válida y no ha expirado el tiempo de reconexión .
         public static ShooterSceneFlow Active { get; private set; }
-
+        // propiedad estática que devuelve la instancia activa de ShooterSceneFlow. para con esta clase, solo puede haber una instancia activa a la vez.
         public string Status { get; private set; } = "Ready";
 
         public int MaxPlayers => maxPlayers;
 
         public bool IsBusy => busy;
+        // solo afuera pueden leer el isBusy pero no modificar el busy pq es privado
+
         public bool UsesCombatHealth => useCombatHealth;
 
         public MatchFlowPhase Phase => TryRead(out Snapshot state) ? state.Phase : MatchFlowPhase.Lobby;
@@ -153,6 +155,7 @@ namespace Shooter.Flow
         internal static bool IsRejoinPending(Player player)
         {
             return player.CustomProperties.TryGetValue(RejoinPendingKey, out object value) && value is bool pending && pending;
+            // devuelve true si el jugador tiene la propiedad personalizada RejoinPendingKey establecida en true, lo que indica que está pendiente de reconexión.
         }
 
         private static bool HasEnoughActivePlayers()
@@ -166,7 +169,8 @@ namespace Shooter.Flow
 
             foreach (Player player in PhotonNetwork.CurrentRoom.Players.Values)
             {
-                if (!player.IsInactive && ++activePlayers >= MinimumPlayers)
+                if (!player.IsInactive && ++activePlayers >= MinimumPlayers) 
+                    // true si llega al minimo de players activos necesarios. 
                 {
                     return true;
                 }
@@ -183,6 +187,7 @@ namespace Shooter.Flow
         public float SecondsRemaining => GetRemainingSeconds();
 
         private readonly struct Snapshot
+        // estructura de datos inmutable que representa el estado de la partida en un momento dado.
         {
             public readonly int Revision;
             public readonly int MatchIndex;
@@ -210,6 +215,8 @@ namespace Shooter.Flow
         private void OnValidate()
         {
             ClampSettings();
+            // settings para asegurarse que los valores de configuracion estan dentro de sus limites. en su Clamp. 
+            // para asi validar
         }
 
         private void ClampSettings()
@@ -225,11 +232,16 @@ namespace Shooter.Flow
         internal void BakeSceneNames()
         {
             mainMenuScene = mainMenuSceneAsset != null ? mainMenuSceneAsset.name : string.Empty;
-            lobbyScene = lobbySceneAsset != null ? lobbySceneAsset.name : string.Empty;
+            // si mainMenuSceneAsset es distinto de null, entonces mainMenuScene toma el nombre del asset, sino toma string vacio.
+            // if (?) y (:) para separar el true y el false. 
 
+            lobbyScene = lobbySceneAsset != null ? lobbySceneAsset.name : string.Empty;
+            //idem de arriba pero para lobbySceneAsset
             mapScenes = mapSceneAssets != null
                 ? mapSceneAssets.Select(scene => scene != null ? scene.name : string.Empty).ToArray()
-                : Array.Empty<string>();
+                : Array.Empty<string>(); 
+            // idem de arriba pero para mapSceneAssets, si es distinto de null, entonces toma el nombre de cada asset, sino toma un array vacio.
+
         }
 #endif
 
@@ -569,15 +581,18 @@ namespace Shooter.Flow
         }
 
         private void Connect()
+        // inicia la conexión a Photon con los valores de configuración actuales.
         {
             PhotonNetwork.AutomaticallySyncScene = true;
+            // sincroniza escena pq cuando el master cambia de escena, todos los clientes cambian de escena automáticamente.
 
             PhotonNetwork.AuthValues = new AuthenticationValues(userId);
 
             PhotonNetwork.NickName = nickname;
+            // pone un nickname para el jugador local en PhotonNetwork.
 
             AppSettings settings = PhotonNetwork.PhotonServerSettings.AppSettings.CopyTo(new AppSettings());
-
+                        // copia la configuración actual de PhotonServerSettings a un nuevo objeto AppSettings.En shooterSet
             settings.AppVersion = gameVersion;
 
             if (rejoining && !string.IsNullOrEmpty(reconnectRegion))
@@ -594,6 +609,7 @@ namespace Shooter.Flow
             checkedMatch = int.MinValue;
             checkedScene = null;
             expectedScene = null;
+            // refreshea los datos al conectar, para que no queden datos de la partida anterior.
 
             loadingOverlay.SetVisible(true);
 
@@ -658,7 +674,7 @@ namespace Shooter.Flow
             if (wantsMenu)
             {
                 ContinueLeaving();
-
+                // continue leaving hace que si el jugador quiere ir al menú, se siga con el proceso de salir de la sala y volver al menú.
                 return;
             }
 
@@ -670,6 +686,7 @@ namespace Shooter.Flow
             if (rejoining)
             {
                 if (Time.realtimeSinceStartup >= reconnectUntil)
+                    // si el tiempo desde desde q se inicio la reconexion supera el limite termina la reconeccion. 
                 {
                     ClearReconnect();
 
@@ -689,11 +706,11 @@ namespace Shooter.Flow
             if (!ResetLocalProperties())
             {
                 ReturnAfterFailure("Player properties initialization failed.");
-
+                // return after failure hace que si hay un error al inicializar las propiedades del jugador, se salga de la sala y se vuelva al menú.
                 return;
             }
 
-            JoinRoom();
+            JoinRoom(); // recien ahi puede unirse yipiii
         }
 
         private bool ResetLocalProperties()
@@ -714,17 +731,22 @@ namespace Shooter.Flow
             };
 
             return PhotonNetwork.LocalPlayer.SetCustomProperties(properties);
+            
         }
 
         private void JoinRoom()
         {
             Snapshot initial = new Snapshot(0, MatchFlowPhase.Lobby, -1, lobbyScene, 0);
 
-            Hashtable properties = Encode(initial);
+            Hashtable properties = Encode(initial); 
+            // el encode initial establece a la tabla de properties en estado inicial. 
+            
 
             properties[RoomTokenKey] = Guid.NewGuid().ToString("N");
+            // establece un token único para la sala. el "N" hace que el guid sea sin guiones. Cosas de Unity, clase GUID
 
             AddInitialRoundProperties(properties);
+            // esta funcion agrega propiedades iniciales de la ronda a la tabla de properties.
 
             RoomOptions options = new RoomOptions
             {
@@ -1001,8 +1023,11 @@ namespace Shooter.Flow
         }
 
         private void ProcessPhase(Snapshot state)
+        // switch de fases del juego, dependiendo de la fase actual se llama a la funcion correspondiente para procesar esa fase.
+
         {
             Player[] players = PhotonNetwork.PlayerList.Where(player => !player.IsInactive).ToArray();
+            // si el jugador no esta inactivo, lo agrega al array de players.
 
             bool enoughPlayers = players.Length >= MinimumPlayers;
 
@@ -1050,6 +1075,7 @@ namespace Shooter.Flow
             }
 
             Commit(state, MatchFlowPhase.LobbyCountdown, state.MatchIndex, lobbyScene, Deadline(lobbyCountdownSeconds), state.PendingMap);
+            // El commit cambia el estado de la partida a LobbyCountdown, con el tiempo limite de lobbyCountdownSeconds y el mapa pendiente.
         }
 
         private void ProcessLobbyCountdown(Snapshot state, Player[] players, bool enoughPlayers)
@@ -1270,25 +1296,34 @@ namespace Shooter.Flow
             Hashtable expected = new Hashtable
             {
                 { RevisionKey, current.Revision }
+                // expected es un hashtable que contiene la revision actual del estado del juego.
+                // Esto se usa para asegurarse de que el estado del juego no haya cambiado desde que se leyó por última vez.
             };
 
             Snapshot next = new Snapshot(current.Revision + 1, phase, index, scene, deadline, pending, aborted);
 
             Hashtable values = Encode(next);
+            // values es un hashtable que contiene el nuevo estado del juego codificado. con el next que es el nuevo estado del juego en el hashtable values.
+            // Esto se usa para actualizar el estado del juego en la sala de Photon.
 
             if (resetRounds || current.Phase == MatchFlowPhase.InMatch)
             {
                 if (!PhotonNetwork.CurrentRoom.CustomProperties.TryGetValue(RoundManager.RevisionKey, out object revision))
+                // si no se puede obtener la revision actual de las propiedades de la sala, no se puede actualizar el estado del juego y se retorna.
                 {
                     return;
                 }
 
                 expected[RoundManager.RevisionKey] = revision;
+                
             }
 
             if (resetRounds)
+
             {
                 AddInitialRoundProperties(values);
+                // esta funcion agrega propiedades iniciales de la ronda a la tabla de values,
+                // para que cuando se actualice el estado del juego, se reinicien las propiedades de la ronda.
             }
 
             PhotonNetwork.CurrentRoom.SetCustomProperties(values, expected);
@@ -1388,16 +1423,20 @@ namespace Shooter.Flow
             };
 
             return player.SetCustomProperties(properties);
+            // le aplica las propiedades al jugador local, para que se pueda reconocer que el jugador ha recibido la información del estado del juego.
         }
 
         internal static bool HasAck(Player player, string key, int index)
         {
             return player.CustomProperties.TryGetValue(key, out object value) && value is int number && number == index;
+            // esto devuelve true si el jugador tiene el ack del key con el index, sino devuelve false.
         }
 
         private static bool AllAcknowledged(Player[] players, string key, int index)
         {
             return players.All(player => HasAck(player, key, index));
+            // esto devuelve true si todos los jugadores tienen el ack del key con el index, sino devuelve false. 
+            // ack de acknoloedge es una confirmacion de que el jugador ha recibido la informacion del estado del juego.
         }
 
         private static bool IsLobbyPhase(MatchFlowPhase phase)
